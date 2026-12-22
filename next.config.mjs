@@ -10,6 +10,9 @@ const securityHeaders = [
 const nextConfig = {
   allowedDevOrigins: ["10.145.89.28"],
   poweredByHeader: false,
+  experimental: {
+    agentUpgrade: "security",
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
