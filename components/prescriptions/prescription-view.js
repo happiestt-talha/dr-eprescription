@@ -1,3 +1,4 @@
+import { allergyStatus } from "@/lib/allergies";
 import { headers } from "next/headers";
 import { LogoMark } from "@/components/brand/logo";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -129,7 +130,7 @@ export function PrescriptionView({ rx, qrSrc, verifyUrl, followUp, className }) 
           </StripItem>
           {patient.allergies ? (
             <div className="col-span-full border-t pt-2.5">
-              <dt className="text-xs font-medium uppercase tracking-wider text-warning-strong">Allergies</dt>
+              <dt className={cn("text-xs font-medium uppercase tracking-wider", allergyStatus(patient.allergies) === "present" ? "text-warning-strong" : "text-muted-foreground")}>Allergies</dt>
               <dd className="mt-0.5 text-sm font-medium text-foreground">{patient.allergies}</dd>
             </div>
           ) : null}

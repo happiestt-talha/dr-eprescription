@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { updateAppointmentStatus, rescheduleAppointment } from "@/lib/actions/appointments";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
@@ -10,6 +9,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogT
 import { Field } from "@/components/ui/form-layout";
 import { Form, FormStatus, SubmitButton } from "@/components/ui/form";
 import { DateTimePicker } from "@/components/ui/date-picker";
+import { Spinner } from "@/components/ui/spinner";
+import { toastSuccess } from "@/components/ui/toast";
+import { useFormDialog } from "@/components/ui/use-form-dialog";
+import { useServerValue } from "@/lib/use-server-value";
 import { Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -25,10 +28,11 @@ const statuses = [
  * `appointment` is { id, status, doctorId, scheduledAtInput } (from
  * lib/lists.js appointmentRows); `doctorItems` is built once per page.
  */
-export function AppointmentActions({ appointment, doctorItems }) {
-  const router = useRouter();
-  const [status, setStatus] = useState(appointment.status);
-  const [open, setOpen] = useState(false);
+export function AppointmentActions({ appointment, doctorItems, patientName }) {
+  // Follows the server: rescheduling a cancelled appointment reopens it.
+  // The actions revalidate this page, so no router.refresh() is needed.
+  const [status, setStatus] = useServerValue(appointment.status);
+  const dialog = useFormDialog();
   const [statusError, setStatusError] = useState("");
   const [isPending, startTransition] = useTransition();
 
@@ -39,22 +43,23 @@ export function AppointmentActions({ appointment, doctorItems }) {
     startTransition(async () => {
       try {
         const res = await updateAppointmentStatus(appointment.id, next);
-        if (res?.error) throw new Error(res.error);
-        router.refresh();
-      } catch (err) {
+        if (res?.error) {
+          setStatus(previous);
+          setStatusError(res.error);
+          return;
+        }
+        toastSuccess(`Marked as ${next}`);
+      } catch {
         setStatus(previous);
-        setStatusError(err.message || "Couldn't update status");
+        setStatusError("Couldn't reach the server. Check your connection and try again.");
       }
     });
   }
 
   // Errors live in the dialog's <Form>, so closing the dialog clears them.
   async function handleReschedule(formData) {
-    const res = await rescheduleAppointment(appointment.id, formData);
-    if (!res?.error) {
-      setOpen(false);
-      router.refresh();
-    }
+    const res = await dialog.save(() => rescheduleAppointment(appointment.id, formData));
+    if (!res?.error) toastSuccess("Appointment rescheduled");
     return res;
   }
 
@@ -62,22 +67,25 @@ export function AppointmentActions({ appointment, doctorItems }) {
 
   return (
     <div className="flex items-center gap-2">
-      <Select value={status} onValueChange={handleStatusChange} disabled={isPending} items={statusLabels}>
-        <SelectTrigger aria-label="Appointment status" className="w-32 sm:w-36 min-h-[38px] md:min-h-[34px] text-xs capitalize bg-card font-medium">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {statuses.map((s) => (
-            <SelectItem key={s.value} value={s.value} className="capitalize text-xs font-medium">
-              {s.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <div className="relative" aria-busy={isPending || undefined}>
+        <Select value={status} onValueChange={handleStatusChange} disabled={isPending} items={statusLabels}>
+          <SelectTrigger aria-label={`Appointment status, ${patientName}`} className="w-32 sm:w-36 min-h-[38px] md:min-h-[34px] text-xs capitalize bg-card font-medium">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {statuses.map((s) => (
+              <SelectItem key={s.value} value={s.value} className="capitalize text-xs font-medium">
+                {s.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {isPending ? <Spinner label="Updating status" className="pointer-events-none absolute top-1/2 right-8 -mt-1.5 size-3" /> : null}
+      </div>
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
         <DialogTrigger
-          aria-label="Reschedule appointment"
+          aria-label={`Reschedule ${patientName}`}
           className={cn(
             buttonVariants({ variant: "ghost", size: "icon" }),
             "min-h-[36px] min-w-[36px] md:min-h-[34px] md:min-w-[34px] hover:bg-muted text-muted-foreground hover:text-foreground"
@@ -85,8 +93,8 @@ export function AppointmentActions({ appointment, doctorItems }) {
         >
           <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
         </DialogTrigger>
-        <DialogContent className="w-[calc(100%-2rem)] sm:max-w-md rounded-xl">
-          <Form onSubmit={handleReschedule} keepPendingOnSuccess={false} className="space-y-4">
+        <DialogContent closeDisabled={dialog.saving}>
+          <Form onSubmit={handleReschedule} apiRef={dialog.formApi} keepPendingOnSuccess={false} className="space-y-4">
             <DialogHeader>
               <DialogTitle className="text-lg font-semibold">Reschedule appointment</DialogTitle>
             </DialogHeader>
@@ -111,7 +119,7 @@ export function AppointmentActions({ appointment, doctorItems }) {
             <FormStatus variant="dialog" />
 
             <DialogFooter className="flex-col-reverse sm:flex-row gap-2 pt-2">
-              <Button type="button" variant="outline" onClick={() => setOpen(false)} className="h-11 w-full px-5 sm:w-auto">
+              <Button type="button" variant="outline" disabled={dialog.saving} onClick={() => dialog.onOpenChange(false)} className="h-11 w-full px-5 sm:w-auto">
                 Cancel
               </Button>
               <SubmitButton pendingText="Saving…" className="h-11 w-full px-6 sm:w-auto">

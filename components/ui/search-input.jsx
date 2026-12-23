@@ -33,7 +33,7 @@ function SearchInput({ value, onValueChange, label, placeholder, className, inpu
         spellCheck={false}
         maxLength={100}
         className={cn(
-          "min-h-[44px] md:min-h-[36px] pl-9 pr-9 [&::-webkit-search-cancel-button]:appearance-none",
+          "min-h-[44px] md:min-h-[36px] pl-9 pr-11 md:pr-9 [&::-webkit-search-cancel-button]:appearance-none",
           inputClassName
         )}
         {...props}
@@ -41,8 +41,11 @@ function SearchInput({ value, onValueChange, label, placeholder, className, inpu
       {value ? (
         <button
           type="button"
-          onClick={() => onValueChange("")}
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          onClick={(e) => {
+            e.currentTarget.parentElement.querySelector("input")?.focus() // this button goes away
+            onValueChange("")
+          }}
+          className="absolute right-0 top-1/2 -translate-y-1/2 flex size-11 md:right-1.5 md:size-7 items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
           aria-label="Clear search"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />

@@ -1,81 +1,60 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useMemo, useRef, useState } from "react";
 import { createLabTest, updateLabTest, deleteLabTest } from "@/lib/actions/lab-tests";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { cn } from "cn";
+import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/form-layout";
 import { Form, FormStatus, SubmitButton } from "@/components/ui/form";
 import { TextInput } from "@/components/ui/form-inputs";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader,
-  AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
+import { useFormDialog } from "@/components/ui/use-form-dialog";
+import { toastSuccess } from "@/components/ui/toast";
 import { Plus, Pencil, Trash2, FlaskConical } from "lucide-react";
 import { DataList } from "@/components/ui/data-list";
+import { Highlight } from "@/components/ui/highlight";
 import { StatusBadge } from "@/components/ui/status-badge";
 
 export function LabTestsTable({ labTests, server, initial }) {
-  const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const dialog = useFormDialog();
   const [editing, setEditing] = useState(null);
-  const [deleteError, setDeleteError] = useState("");
-  const [isPending, startTransition] = useTransition();
+  const [removing, setRemoving] = useState({ open: false, row: null });
+  const listRef = useRef(null);
 
   function openAdd() {
     setEditing(null);
-    setOpen(true);
+    dialog.onOpenChange(true);
   }
 
   function openEdit(labTest) {
     setEditing(labTest);
-    setOpen(true);
+    dialog.onOpenChange(true);
   }
 
   // Validation and errors live in the dialog's <Form>; reopening starts clean.
   async function handleSubmit(formData) {
-    const res = editing ? await updateLabTest(editing.id, formData) : await createLabTest(formData);
-    if (!res?.error) {
-      setOpen(false);
-      router.refresh();
-    }
+    const res = await dialog.save(() => (editing ? updateLabTest(editing.id, formData) : createLabTest(formData)));
+    if (!res?.error) toastSuccess(editing ? "Changes saved" : "Lab test added");
     return res;
-  }
-
-  function handleDelete(id) {
-    setDeleteError("");
-    startTransition(async () => {
-      try {
-        const res = await deleteLabTest(id);
-        if (res?.error) {
-          setDeleteError(res.error);
-          return;
-        }
-        router.refresh();
-      } catch {
-        setDeleteError("Couldn't reach the server. Check your connection and try again.");
-      }
-    });
   }
 
   const columns = [
     {
       key: "name",
       header: "Test",
+      sort: {},
       mobile: "title",
       cell: (t) => (
         <span className="flex items-center gap-1.5 font-semibold text-foreground">
           <FlaskConical className="size-4 shrink-0 text-primary" strokeWidth={1.75} aria-hidden="true" />
-          {t.name}
+          <Highlight text={t.name} />
         </span>
       ),
     },
-    { key: "category", header: "Category", mobile: "badge", cell: (t) => (t.category ? <StatusBadge tone="neutral">{t.category}</StatusBadge> : "—") },
-    { key: "normalRange", header: "Normal range", cell: (t) => t.normalRange || "—" },
+    { key: "category", header: "Category", sort: {}, mobile: "badge", cell: (t) => (t.category ? <StatusBadge tone="neutral"><Highlight text={t.category} /></StatusBadge> : "—") },
+    { key: "normalRange", header: "Normal range", cell: (t) => <Highlight text={t.normalRange || "—"} /> },
   ];
   // Category filter from the categories actually in use.
   const categoryFilter = useMemo(() => {
@@ -84,12 +63,7 @@ export function LabTestsTable({ labTests, server, initial }) {
   }, [labTests]);
 
   return (
-    <div className="space-y-4">
-      {deleteError && (
-        <p role="alert" className="text-sm font-medium text-destructive p-3 rounded-lg bg-destructive/10 border border-destructive/20">
-          {deleteError}
-        </p>
-      )}
+    <div ref={listRef} tabIndex={-1} className="space-y-4 outline-none">
       <DataList
         rows={labTests}
         initial={initial}
@@ -107,17 +81,24 @@ export function LabTestsTable({ labTests, server, initial }) {
         }
         actions={(row) => (
           <>
-            <Button variant="ghost" size="sm" onClick={() => openEdit(row)} aria-label={`Edit ${row.name}`} className="h-9 gap-1.5 text-xs">
+            <Button data-row-open variant="ghost" size="sm" onClick={() => openEdit(row)} aria-label={`Edit ${row.name}`} className="h-9 gap-1.5 text-xs">
               <Pencil className="size-3.5" aria-hidden="true" /> Edit
             </Button>
-            <DeleteButton name={row.name} note="This can't be undone. Tests already used in a prescription can't be deleted." onConfirm={() => handleDelete(row.id)} />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setRemoving({ open: true, row })}
+              aria-label={`Delete ${row.name}`}
+              className="h-9 gap-1.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive">
+              <Trash2 className="size-3.5" aria-hidden="true" /> Delete
+            </Button>
           </>
         )}
       />
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="w-[calc(100%-2rem)] sm:max-w-md max-h-[90vh] overflow-y-auto rounded-xl">
-          <Form key={editing?.id ?? "new"} onSubmit={handleSubmit} keepPendingOnSuccess={false} className="space-y-4">
+      <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
+        <DialogContent closeDisabled={dialog.saving}>
+          <Form key={editing?.id ?? "new"} apiRef={dialog.formApi} onSubmit={handleSubmit} keepPendingOnSuccess={false} className="space-y-4">
             <DialogHeader>
               <DialogTitle className="text-lg font-semibold">{editing ? "Edit lab test" : "Add lab test"}</DialogTitle>
             </DialogHeader>
@@ -137,7 +118,7 @@ export function LabTestsTable({ labTests, server, initial }) {
             <FormStatus variant="dialog" />
 
             <DialogFooter className="flex-col-reverse sm:flex-row gap-2 pt-2">
-              <Button type="button" variant="outline" onClick={() => setOpen(false)} className="h-11 w-full px-5 sm:w-auto">
+              <Button type="button" variant="outline" disabled={dialog.saving} onClick={() => dialog.onOpenChange(false)} className="h-11 w-full px-5 sm:w-auto">
                 Cancel
               </Button>
               <SubmitButton pendingText="Saving…" className="h-11 w-full px-6 sm:w-auto">
@@ -147,31 +128,16 @@ export function LabTestsTable({ labTests, server, initial }) {
           </Form>
         </DialogContent>
       </Dialog>
-    </div>
-  );
-}
 
-/** Delete with a confirmation step. */
-function DeleteButton({ name, note, onConfirm }) {
-  return (
-    <AlertDialog>
-      <AlertDialogTrigger
-        aria-label={`Delete ${name}`}
-        className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "h-9 gap-1.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive")}>
-        <Trash2 className="size-3.5" aria-hidden="true" /> Delete
-      </AlertDialogTrigger>
-      <AlertDialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-xl">
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete {name}?</AlertDialogTitle>
-          <AlertDialogDescription>{note}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter className="flex-col-reverse gap-2 sm:flex-row">
-          <AlertDialogCancel className="min-h-[44px] w-full sm:w-auto">Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm} className="min-h-[44px] w-full bg-destructive text-destructive-foreground hover:bg-destructive/90 sm:w-auto">
-            Delete
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      <ConfirmDeleteDialog
+        open={removing.open}
+        onOpenChange={(open) => setRemoving((r) => ({ ...r, open }))}
+        name={removing.row?.name}
+        note="This can't be undone. Tests already used in a prescription can't be deleted."
+        action={() => deleteLabTest(removing.row.id)}
+        successMessage="Lab test deleted"
+        listRef={listRef}
+      />
+    </div>
   );
 }

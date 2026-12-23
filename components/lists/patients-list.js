@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { CalendarPlus, Plus, Users } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { DataList } from "@/components/ui/data-list";
+import { Highlight } from "@/components/ui/highlight";
 
 // Per-portal row action: doctors prescribe, reception books a visit.
 const ACTIONS = {
@@ -30,22 +31,24 @@ export function PatientsList({ rows, server, portal, basePath, initial }) {
     {
       key: "fullName",
       header: "Name",
+      sort: {},
       mobile: "title",
       cell: (p) => (
-        <Link href={`${basePath}/${p.id}`} className="font-semibold text-foreground hover:underline">
-          {p.fullName}
+        <Link href={`${basePath}/${p.id}`} data-row-open className="font-semibold text-foreground hover:underline">
+          <Highlight text={p.fullName} />
         </Link>
       ),
     },
     {
       key: "patientCode",
       header: "Patient code",
+      sort: {},
       mobile: "subtitle",
-      cell: (p) => <span className="font-mono text-xs text-muted-foreground">{p.patientCode}</span>,
+      cell: (p) => <span className="font-mono text-xs text-muted-foreground"><Highlight text={p.patientCode} /></span>,
     },
     { key: "phone", header: "Phone", className: "whitespace-nowrap" },
     { key: "cnic", header: "CNIC", className: "hidden lg:table-cell font-mono text-xs" },
-    { key: "ageLabel", header: "Gender / age", className: "capitalize", cell: (p) => `${p.gender} · ${p.ageLabel}` },
+    { key: "ageLabel", header: "Gender / age", sort: { by: "ageSort", type: "number", label: "Age" }, className: "capitalize", cell: (p) => `${p.gender} · ${p.ageLabel}` },
   ];
   return (
     <DataList
@@ -59,13 +62,13 @@ export function PatientsList({ rows, server, portal, basePath, initial }) {
       empty={{ icon: Users, title: "No patients registered yet", text: "Use “Register patient” above to add the first one." }}
       actions={(p) => (
         <>
-          <Button variant="outline" size="sm" className="h-9 text-xs" nativeButton={false} render={<Link href={`${basePath}/${p.id}`} />}>
+          <LinkButton href={`${basePath}/${p.id}`} variant="outline" size="sm" className="h-9 text-xs">
             Profile
-          </Button>
-          <Button size="sm" className="h-9 gap-1 text-xs" nativeButton={false} render={<Link href={action.href(p.id)} />}>
+          </LinkButton>
+          <LinkButton href={action.href(p.id)} size="sm" className="h-9 gap-1 text-xs">
             <action.Icon className="size-3.5" aria-hidden="true" />
             {action.label}
-          </Button>
+          </LinkButton>
         </>
       )}
     />

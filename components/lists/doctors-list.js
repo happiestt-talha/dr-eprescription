@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { Pencil, Stethoscope } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { DataList } from "@/components/ui/data-list";
+import { Highlight } from "@/components/ui/highlight";
 import { DoctorStatusToggle } from "@/components/admin/doctor-status-toggle";
 
 const FILTERS = [
@@ -15,23 +16,27 @@ export function DoctorsList({ rows, server, initial }) {
     {
       key: "fullName",
       header: "Doctor",
+      sort: {},
       mobile: "title",
       cell: (d) => (
-        <span className="flex items-center gap-2 font-semibold text-foreground">
+        <Link href={`/admin/doctors/${d.id}`} data-row-open className="flex items-center gap-2 font-semibold text-foreground hover:underline">
           <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary" aria-hidden="true">
             {d.fullName.charAt(0)}
           </span>
-          Dr. {d.fullName}
-        </span>
+          <span>
+            Dr. <Highlight text={d.fullName} />
+          </span>
+        </Link>
       ),
     },
-    { key: "specialization", header: "Specialisation", mobile: "subtitle" },
-    { key: "registrationNo", header: "PMDC number", className: "font-mono text-xs" },
-    { key: "clinicName", header: "Clinic", className: "hidden lg:table-cell" },
+    { key: "specialization", header: "Specialisation", sort: {}, mobile: "subtitle" },
+    { key: "registrationNo", header: "PMDC number", sort: {}, className: "font-mono text-xs" },
+    { key: "clinicName", header: "Clinic", sort: {}, className: "hidden lg:table-cell" },
     { key: "phone", header: "Phone", className: "hidden xl:table-cell whitespace-nowrap" },
     {
       key: "status",
       header: "Active",
+      sort: { type: "group", label: "Active" },
       mobile: "badge",
       cell: (d) => <DoctorStatusToggle doctorId={d.id} doctorName={d.fullName} isActive={d.isActive} />,
     },
@@ -47,9 +52,9 @@ export function DoctorsList({ rows, server, initial }) {
       searchPlaceholder="Search name, specialisation, PMDC number, clinic or email"
       empty={{ icon: Stethoscope, title: "No doctors registered yet", text: "Add your first doctor to begin issuing prescriptions." }}
       actions={(d) => (
-        <Button variant="ghost" size="sm" className="h-9 gap-1.5 text-xs" aria-label={`Edit Dr. ${d.fullName}`} nativeButton={false} render={<Link href={`/admin/doctors/${d.id}`} />}>
+        <LinkButton href={`/admin/doctors/${d.id}`} variant="ghost" size="sm" className="h-9 gap-1.5 text-xs" aria-label={`Edit Dr. ${d.fullName}`}>
           <Pencil className="size-3.5" aria-hidden="true" /> Edit
-        </Button>
+        </LinkButton>
       )}
     />
   );

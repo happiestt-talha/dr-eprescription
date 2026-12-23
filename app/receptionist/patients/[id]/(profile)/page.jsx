@@ -1,12 +1,13 @@
-import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { PageHeader, PageShell } from "@/components/ui/page-header";
 import { CalendarPlus, Pencil } from "lucide-react";
 import { formatAge, formatCalendarDate } from "@/lib/datetime";
 import { ResetPasswordButton } from "@/components/account/reset-password-button";
+import { HistorySkeleton } from "@/components/ui/page-skeletons";
 import { HistoryList } from "@/components/lists/prescription-lists";
 import { historyRows } from "@/lib/lists";
 import { listStateFrom } from "@/lib/list-state";
@@ -41,13 +42,29 @@ function PatientDetails({ patient }) {
   );
 }
 
+async function Visits({ promise, query }) {
+  const visits = await promise;
+  return (
+    <section>
+      <h2 className="mb-3 text-base font-semibold">
+        Visit history <span className="font-normal text-muted-foreground">· {visits.total}</span>
+      </h2>
+      <HistoryList rows={visits.rows} server={visits.server} viewer="receptionist" initial={listStateFrom(query)} />
+    </section>
+  );
+}
+
 export default async function ReceptionistPatientProfilePage({ params, searchParams }) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
   if (!isUuid(id)) notFound();
 
   // Full visit history (finalised prescriptions only: drafts are the doctor's
   // work in progress), paged in the browser.
-  const [patient, visits] = await Promise.all([prisma.patient.findUnique({ where: { id } }), historyRows(id, { viewer: "receptionist", q: listStateFrom(query).q, page: listStateFrom(query).page })]);
+  // Both start now; the details don't wait for the history, which streams in.
+  const { q, page, sort } = listStateFrom(query);
+  const visits = historyRows(id, { viewer: "receptionist", q, page, sort });
+  visits.catch(() => {}); // handled where it's awaited; the page may 404 before that
+  const patient = await prisma.patient.findUnique({ where: { id } });
 
   if (!patient) notFound();
 
@@ -68,26 +85,23 @@ export default async function ReceptionistPatientProfilePage({ params, searchPar
             {patient.userId ? (
               <ResetPasswordButton kind="patient" targetId={patient.id} name={patient.fullName} />
             ) : null}
-            <Button variant="outline" size="touch" nativeButton={false} render={<Link href={`/receptionist/patients/${patient.id}/edit`} />}>
+            <LinkButton href={`/receptionist/patients/${patient.id}/edit`} variant="outline" size="touch">
               <Pencil strokeWidth={1.75} aria-hidden="true" />
               Edit
-            </Button>
-            <Button size="touch" nativeButton={false} render={<Link href={`/receptionist/appointments/new?patientId=${patient.id}`} />}>
+            </LinkButton>
+            <LinkButton href={`/receptionist/appointments/new?patientId=${patient.id}`} size="touch">
               <CalendarPlus strokeWidth={1.75} aria-hidden="true" />
               Book appointment
-            </Button>
+            </LinkButton>
           </>
         }
       />
 
       <PatientDetails patient={patient} />
 
-      <section>
-        <h2 className="mb-3 text-base font-semibold">
-          Visit history <span className="font-normal text-muted-foreground">· {visits.total}</span>
-        </h2>
-        <HistoryList rows={visits.rows} server={visits.server} viewer="receptionist" initial={listStateFrom(query)} />
-      </section>
+      <Suspense fallback={<HistorySkeleton title="Visit history" columns={3} actions={false} />}>
+        <Visits promise={visits} query={query} />
+      </Suspense>
     </PageShell>
   );
 }

@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { Plus } from "lucide-react";
 import { PageHeader, PageShell } from "@/components/ui/page-header";
 import { DoctorsList } from "@/components/lists/doctors-list";
@@ -9,7 +8,7 @@ import { listStateFrom } from "@/lib/list-state";
 export default async function DoctorsPage({ searchParams }) {
   const params = await searchParams;
   const initial = listStateFrom(params, ["status"]);
-  const { rows, server } = await doctorRows({ q: initial.q, page: initial.page });
+  const { rows, server } = await doctorRows({ q: initial.q, page: initial.page, sort: initial.sort });
 
   return (
     <PageShell>
@@ -17,10 +16,10 @@ export default async function DoctorsPage({ searchParams }) {
         title="Doctors"
         description="Doctor accounts, PMDC numbers and clinic details."
         actions={
-          <Button size="touch" nativeButton={false} render={<Link href="/admin/doctors/new" />}>
+          <LinkButton href="/admin/doctors/new" size="touch">
             <Plus strokeWidth={1.75} />
             Add doctor
-          </Button>
+          </LinkButton>
         }
       />
       <DoctorsList rows={rows} server={server} initial={initial} />

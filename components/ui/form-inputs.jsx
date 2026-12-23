@@ -15,7 +15,7 @@ import {
   feetToCm,
   filterCnic,
   filterCode,
-  filterEmail,
+  filterEmailTyping,
   filterMeasure,
   filterName,
   filterStrength,
@@ -23,7 +23,9 @@ import {
   formatBloodPressure,
   formatPhoneDisplay,
   formatPhoneTyping,
+  isPastEmailEnding,
   normalizePhonePK,
+  parsePhoneTyping,
   tidyNameCase,
 } from "@/lib/sanitize"
 
@@ -166,7 +168,7 @@ function MaskedInput({
                   commit(help.value)
                   setWarning(warn ? warn(help.value) : "")
                 }}
-                className="rounded font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+                className="max-md:-my-3 max-md:py-3.5 rounded font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
                 {help.label}
               </button>
             </p>
@@ -208,7 +210,9 @@ function EmailInput(props) {
           autoCapitalize: "none",
           spellCheck: false,
           maxLength: LIMITS.email,
-          filter: filterEmail,
+          // Typing stops at the ending (.com, .pk, …).
+          filter: filterEmailTyping,
+          rejectMessage: (raw) => (isPastEmailEnding(raw) ? "Nothing can follow .com, .pk, .org, .net or .edu" : ""),
           rule: rules.email,
         },
         props
@@ -217,7 +221,12 @@ function EmailInput(props) {
   )
 }
 
-/** Pakistani mobile: shown as 0300-1234567, submitted as +923001234567. */
+const PHONE_PROBLEMS = {
+  start: "Pakistani mobile numbers start with 03",
+  length: "A mobile number has 11 digits",
+}
+
+/** Pakistani mobile: 11 digits shown as 0300-1234567 (+92 is converted), submitted as +923001234567. */
 function PhoneInput({ defaultValue = "", ...props }) {
   return (
     <MaskedInput
@@ -226,14 +235,11 @@ function PhoneInput({ defaultValue = "", ...props }) {
           type: "tel",
           inputMode: "tel",
           autoComplete: "tel",
-          maxLength: 16,
+          // Room to paste "+92 (300) 123-4567"; the filter caps the digits.
+          maxLength: 24,
           placeholder: "0300-1234567",
-          // Local mobiles are 03XX…; "00" is the start of 0092.
-          filter: (next, prev) => {
-            const v = formatPhoneTyping(next)
-            return /^0[^03]/.test(v) ? prev : v
-          },
-          rejectMessage: "Pakistani mobile numbers start with 03",
+          filter: formatPhoneTyping,
+          rejectMessage: (raw) => PHONE_PROBLEMS[parsePhoneTyping(raw).problem] || "",
           rule: rules.phonePK,
           submitValue: (v) => normalizePhonePK(v) || v,
         },
@@ -507,9 +513,9 @@ function ChoiceGroup({ name, options, defaultValue, value: controlled, onValueCh
             />
             <span
               className={cn(
-                "inline-flex select-none items-center justify-center gap-1.5 rounded-full border bg-background font-medium text-foreground transition-all hover:border-primary/50 hover:bg-primary/5 peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-checked:shadow-sm peer-checked:shadow-primary/25 peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 dark:bg-input/30",
+                "inline-flex select-none items-center justify-center gap-1.5 rounded-full border bg-background font-medium text-foreground transition-[color,background-color,border-color,box-shadow,opacity,scale,translate] duration-(--motion-fast) hover:border-primary/50 hover:bg-primary/5 peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-checked:shadow-sm peer-checked:shadow-primary/25 peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 dark:bg-input/30",
                 field.error ? "border-destructive" : "border-input",
-                size === "sm" ? "h-9 min-w-11 px-3 text-xs" : "h-11 min-w-16 px-4 text-sm md:h-10"
+                size === "sm" ? "h-11 min-w-11 px-3 text-xs md:h-9" : "h-11 min-w-16 px-4 text-sm md:h-10"
               )}>
               {o.icon}
               {o.label}

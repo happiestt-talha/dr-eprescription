@@ -63,11 +63,11 @@ function StatusBadge({ status, tone, children, className, dot = true }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-medium",
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-medium transition-colors duration-(--motion-base)",
         TONE_CLASSES[t],
         className
       )}>
-      {dot && t !== "neutral" ? <span className={cn("size-1.5 shrink-0 rounded-full", DOT_CLASSES[t])} aria-hidden="true" /> : null}
+      {dot && t !== "neutral" ? <span className={cn("size-1.5 shrink-0 rounded-full transition-colors duration-(--motion-base)", DOT_CLASSES[t])} aria-hidden="true" /> : null}
       {children ?? statusLabel(status)}
     </span>
   )

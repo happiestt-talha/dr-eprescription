@@ -3,10 +3,10 @@
 import { useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
-import { Loader2 } from "lucide-react";
 import { Form, FormStatus, SubmitButton } from "@/components/ui/form";
 import { Field } from "@/components/ui/form-layout";
 import { EmailInput, PasswordInput, PhoneInput } from "@/components/ui/form-inputs";
+import { TabHighlight } from "@/components/ui/link-highlight";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -60,13 +60,14 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="w-full max-w-[360px] animate-in fade-in-0 slide-in-from-bottom-1 duration-500">
+    <div className="w-full max-w-[360px] animate-in fade-in-0 slide-in-from-bottom-1 duration-(--motion-slow)">
       <h1 className="text-[1.75rem] font-semibold tracking-tight">Sign in</h1>
       <p className="mt-1.5 text-sm text-muted-foreground">
         {tab === "staff" ? "Doctors, reception and admins sign in with their email." : "Patients sign in with their mobile number."}
       </p>
 
-      <div role="tablist" aria-label="Who is signing in" className="mt-7 grid grid-cols-2 gap-1 rounded-lg border border-border bg-muted/50 p-1">
+      <div role="tablist" aria-label="Who is signing in" className="relative mt-7 grid grid-cols-2 rounded-lg border border-border bg-muted/50 p-(--tabs-inset) [--tabs-inset:4px]">
+        <TabHighlight index={TABS.findIndex((t) => t.id === tab)} count={TABS.length} className="rounded-md" />
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -77,8 +78,8 @@ export default function LoginPage() {
             aria-controls="login-form"
             onClick={() => saveTab(t.id)}
             className={cn(
-              "h-9 rounded-md text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-              tab === t.id ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
+              "relative h-11 md:h-9 rounded-md text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+              tab === t.id ? "text-foreground" : "text-muted-foreground hover:text-foreground"
             )}
           >
             {t.label}
@@ -102,18 +103,13 @@ export default function LoginPage() {
           <PasswordInput id="password" name="password" label="Password" requiredOnly autoComplete="current-password" fieldSize="lg" />
         </Field>
 
+        <FormStatus variant="dialog" />
+
         <SubmitButton
-          pendingText={
-            <>
-              <Loader2 className="h-4 w-4 animate-spin mr-2" />
-              Signing in
-            </>
-          }
+          pendingText="Signing in…"
           className="w-full h-11 rounded-lg text-sm font-semibold mt-2">
           Sign in
         </SubmitButton>
-
-        <FormStatus variant="dialog" />
       </Form>
 
       <p className="mt-8 text-xs text-muted-foreground">

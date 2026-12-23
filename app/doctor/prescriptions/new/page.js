@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { FormPage } from "@/components/ui/form-layout";
 import { formatAge } from "@/lib/datetime";
-import { PATIENT_HEADER_SELECT, prescriptionCatalogs } from "@/lib/lists";
+import { PATIENT_HEADER_SELECT, lastMedicines, prescriptionCatalogs } from "@/lib/lists";
 import { isUuid } from "@/lib/rules";
 
 export default async function NewPrescriptionPage({ searchParams }) {
@@ -16,10 +16,12 @@ export default async function NewPrescriptionPage({ searchParams }) {
 
   if (!isUuid(patientId)) notFound();
 
-  const [patient, doctor, { medicines, labTests }] = await Promise.all([
-    prisma.patient.findUnique({ where: { id: patientId }, select: PATIENT_HEADER_SELECT }),
-    getCurrentDoctor(),
+  const doctorPromise = getCurrentDoctor();
+  const [patient, doctor, { medicines, labTests }, last] = await Promise.all([
+    prisma.patient.findUnique({ where: { id: patientId }, select: { ...PATIENT_HEADER_SELECT, allergies: true } }),
+    doctorPromise,
     prescriptionCatalogs(),
+    doctorPromise.then((d) => (d ? lastMedicines(d.id, { id: patientId }) : null)),
   ]);
 
   if (!doctor) return null; // layout shows the "profile not set up" message
@@ -38,7 +40,13 @@ export default async function NewPrescriptionPage({ searchParams }) {
         title="New prescription"
         description={`${patient.fullName} · ${patient.patientCode} · ${formatAge(patient)} · Dr. ${doctor.fullName}`}
       />
-      <PrescriptionForm patient={{ id: patient.id }} medicines={medicines} labTests={labTests} />
+      <PrescriptionForm
+        patient={{ id: patient.id, name: patient.fullName, code: patient.patientCode, allergies: patient.allergies }}
+        doctorId={doctor.id}
+        medicines={medicines}
+        labTests={labTests}
+        last={last}
+      />
     </FormPage>
   );
 }

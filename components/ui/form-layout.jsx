@@ -4,6 +4,7 @@ import { FormError } from "@/components/ui/form-error"
 import { FieldErrorText } from "@/components/ui/form"
 import { ChoiceGroup } from "@/components/ui/form-inputs"
 import { PageHeader } from "@/components/ui/page-header"
+import { PageTransition } from "@/components/ui/page-transition"
 
 /**
  * Shared building blocks for every form in the app, so they all look and
@@ -12,13 +13,15 @@ import { PageHeader } from "@/components/ui/page-header"
  */
 
 /** Full-width page wrapper with title, subtitle and optional slot above (breadcrumbs). */
-function FormPage({ title, description, top, children, className }) {
+function FormPage({ title, description, top, children, className, skeleton }) {
   return (
-    <div className={cn("w-full min-w-0 space-y-5 p-4 sm:space-y-6 sm:p-6 lg:px-8 lg:py-8", className)}>
-      {top}
-      {(title || description) && <PageHeader title={title} description={description} />}
-      {children}
-    </div>
+    <PageTransition skeleton={skeleton}>
+      <div data-form-page className={cn("w-full min-w-0 space-y-5 p-4 sm:space-y-6 sm:p-6 lg:px-8 lg:py-8", className)}>
+        {top}
+        {(title || description) && <PageHeader title={title} description={description} />}
+        {children}
+      </div>
+    </PageTransition>
   )
 }
 
@@ -108,15 +111,18 @@ function WithUnit({ unit, children }) {
 
 /**
  * Submit row under the last section, aligned with the fields column.
- * Sticky at the bottom on phones.
+ * Sticky at the bottom on phones; `sticky="always"` on every screen size.
+ * globals.css keeps focused fields clear of it (data-sticky-actions).
  */
 function FormActions({ children, className, sticky = true }) {
   return (
     <div
+      data-sticky-actions={sticky ? (sticky === "always" ? "always" : "phone") : undefined}
       className={cn(
         "flex flex-col-reverse gap-2 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-end lg:ml-[calc(15rem+2.5rem)] xl:ml-[calc(17rem+2.5rem)]",
         sticky &&
-          "sticky bottom-0 z-10 -mx-4 bg-background/90 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/75 sm:static sm:mx-0 sm:bg-transparent sm:px-0 sm:pt-6 sm:pb-0 sm:backdrop-blur-none",
+          "sticky bottom-0 z-10 -mx-4 bg-background/90 px-4 py-3 pb-[calc(0.75rem+var(--safe-bottom))] backdrop-blur supports-[backdrop-filter]:bg-background/75 sm:mx-0 sm:px-0",
+        sticky && sticky !== "always" && "sm:static sm:bg-transparent sm:pt-6 sm:pb-0 sm:backdrop-blur-none",
         className
       )}>
       {children}

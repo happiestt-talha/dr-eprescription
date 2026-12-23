@@ -1,23 +1,21 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
 import { createMedicine, updateMedicine, deleteMedicine } from "@/lib/actions/medicines";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { cn } from "cn";
+import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/form-layout";
 import { Form, FormStatus, SubmitButton } from "@/components/ui/form";
 import { StrengthInput, TextInput } from "@/components/ui/form-inputs";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader,
-  AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
+import { useFormDialog } from "@/components/ui/use-form-dialog";
+import { toastSuccess } from "@/components/ui/toast";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Plus, Pencil, Trash2, Pill } from "lucide-react";
 import { DataList } from "@/components/ui/data-list";
+import { Highlight } from "@/components/ui/highlight";
 import { StatusBadge } from "@/components/ui/status-badge";
 
 const dosageForms = ["tablet", "syrup", "injection", "capsule", "cream", "drops", "inhaler", "other"];
@@ -25,73 +23,49 @@ const DOSAGE_FORM_LABELS = Object.fromEntries(dosageForms.map((f) => [f, f[0].to
 const FILTERS = [{ key: "dosageForm", label: "Dosage forms", options: dosageForms.map((f) => ({ value: f, label: DOSAGE_FORM_LABELS[f] })) }];
 
 export function MedicinesTable({ medicines, server, initial }) {
-  const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const dialog = useFormDialog();
   const [editing, setEditing] = useState(null); // null = add mode
-  const [deleteError, setDeleteError] = useState("");
-  const [isPending, startTransition] = useTransition();
+  const [removing, setRemoving] = useState({ open: false, row: null });
+  const listRef = useRef(null);
 
   function openAdd() {
     setEditing(null);
-    setOpen(true);
+    dialog.onOpenChange(true);
   }
 
   function openEdit(medicine) {
     setEditing(medicine);
-    setOpen(true);
+    dialog.onOpenChange(true);
   }
 
   // Validation and errors live in the dialog's <Form>; reopening starts clean.
   async function handleSubmit(formData) {
-    const res = editing ? await updateMedicine(editing.id, formData) : await createMedicine(formData);
-    if (!res?.error) {
-      setOpen(false);
-      router.refresh();
-    }
+    const res = await dialog.save(() => (editing ? updateMedicine(editing.id, formData) : createMedicine(formData)));
+    if (!res?.error) toastSuccess(editing ? "Changes saved" : "Medicine added");
     return res;
-  }
-
-  function handleDelete(id) {
-    setDeleteError("");
-    startTransition(async () => {
-      try {
-        const res = await deleteMedicine(id);
-        if (res?.error) {
-          setDeleteError(res.error);
-          return;
-        }
-        router.refresh();
-      } catch {
-        setDeleteError("Couldn't reach the server. Check your connection and try again.");
-      }
-    });
   }
 
   const columns = [
     {
       key: "name",
       header: "Brand name",
+      sort: {},
       mobile: "title",
       cell: (m) => (
         <span className="flex items-center gap-1.5 font-semibold text-foreground">
           <Pill className="size-4 shrink-0 text-primary" strokeWidth={1.75} aria-hidden="true" />
-          {m.name}
+          <Highlight text={m.name} />
         </span>
       ),
     },
-    { key: "genericName", header: "Generic name", mobile: "subtitle", cell: (m) => m.genericName || "—" },
-    { key: "dosageForm", header: "Form", mobile: "badge", className: "capitalize", cell: (m) => (m.dosageForm ? <StatusBadge tone="neutral">{m.dosageForm}</StatusBadge> : "—") },
-    { key: "strength", header: "Strength", cell: (m) => m.strength || "—" },
-    { key: "manufacturer", header: "Manufacturer", className: "hidden lg:table-cell", cell: (m) => m.manufacturer || "—" },
+    { key: "genericName", header: "Generic name", sort: {}, mobile: "subtitle", cell: (m) => <Highlight text={m.genericName || "—"} /> },
+    { key: "dosageForm", header: "Form", sort: {}, mobile: "badge", className: "capitalize", cell: (m) => (m.dosageForm ? <StatusBadge tone="neutral"><Highlight text={m.dosageForm} /></StatusBadge> : "—") },
+    { key: "strength", header: "Strength", cell: (m) => <Highlight text={m.strength || "—"} /> },
+    { key: "manufacturer", header: "Manufacturer", sort: {}, className: "hidden lg:table-cell", cell: (m) => <Highlight text={m.manufacturer || "—"} /> },
   ];
 
   return (
-    <div className="space-y-4">
-      {deleteError && (
-        <p role="alert" className="text-sm font-medium text-destructive p-3 rounded-lg bg-destructive/10 border border-destructive/20">
-          {deleteError}
-        </p>
-      )}
+    <div ref={listRef} tabIndex={-1} className="space-y-4 outline-none">
       <DataList
         rows={medicines}
         initial={initial}
@@ -109,17 +83,24 @@ export function MedicinesTable({ medicines, server, initial }) {
         }
         actions={(row) => (
           <>
-            <Button variant="ghost" size="sm" onClick={() => openEdit(row)} aria-label={`Edit ${row.name}`} className="h-9 gap-1.5 text-xs">
+            <Button data-row-open variant="ghost" size="sm" onClick={() => openEdit(row)} aria-label={`Edit ${row.name}`} className="h-9 gap-1.5 text-xs">
               <Pencil className="size-3.5" aria-hidden="true" /> Edit
             </Button>
-            <DeleteButton name={row.name} note="This can't be undone. Medicines already used in a prescription can't be deleted." onConfirm={() => handleDelete(row.id)} />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setRemoving({ open: true, row })}
+              aria-label={`Delete ${row.name}`}
+              className="h-9 gap-1.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive">
+              <Trash2 className="size-3.5" aria-hidden="true" /> Delete
+            </Button>
           </>
         )}
       />
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="w-[calc(100%-2rem)] sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-xl">
-          <Form key={editing?.id ?? "new"} onSubmit={handleSubmit} keepPendingOnSuccess={false} className="space-y-4">
+      <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
+        <DialogContent closeDisabled={dialog.saving} className="sm:max-w-lg">
+          <Form key={editing?.id ?? "new"} apiRef={dialog.formApi} onSubmit={handleSubmit} keepPendingOnSuccess={false} className="space-y-4">
             <DialogHeader>
               <DialogTitle className="text-lg font-semibold">{editing ? "Edit medicine" : "Add medicine"}</DialogTitle>
             </DialogHeader>
@@ -156,7 +137,7 @@ export function MedicinesTable({ medicines, server, initial }) {
             <FormStatus variant="dialog" />
 
             <DialogFooter className="flex-col-reverse sm:flex-row gap-2 pt-2">
-              <Button type="button" variant="outline" onClick={() => setOpen(false)} className="h-11 w-full px-5 sm:w-auto">
+              <Button type="button" variant="outline" disabled={dialog.saving} onClick={() => dialog.onOpenChange(false)} className="h-11 w-full px-5 sm:w-auto">
                 Cancel
               </Button>
               <SubmitButton pendingText="Saving…" className="h-11 w-full px-6 sm:w-auto">
@@ -166,31 +147,16 @@ export function MedicinesTable({ medicines, server, initial }) {
           </Form>
         </DialogContent>
       </Dialog>
-    </div>
-  );
-}
 
-/** Delete with a confirmation step. */
-function DeleteButton({ name, note, onConfirm }) {
-  return (
-    <AlertDialog>
-      <AlertDialogTrigger
-        aria-label={`Delete ${name}`}
-        className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "h-9 gap-1.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive")}>
-        <Trash2 className="size-3.5" aria-hidden="true" /> Delete
-      </AlertDialogTrigger>
-      <AlertDialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-xl">
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete {name}?</AlertDialogTitle>
-          <AlertDialogDescription>{note}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter className="flex-col-reverse gap-2 sm:flex-row">
-          <AlertDialogCancel className="min-h-[44px] w-full sm:w-auto">Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm} className="min-h-[44px] w-full bg-destructive text-destructive-foreground hover:bg-destructive/90 sm:w-auto">
-            Delete
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      <ConfirmDeleteDialog
+        open={removing.open}
+        onOpenChange={(open) => setRemoving((r) => ({ ...r, open }))}
+        name={removing.row?.name}
+        note="This can't be undone. Medicines already used in a prescription can't be deleted."
+        action={() => deleteMedicine(removing.row.id)}
+        successMessage="Medicine deleted"
+        listRef={listRef}
+      />
+    </div>
   );
 }

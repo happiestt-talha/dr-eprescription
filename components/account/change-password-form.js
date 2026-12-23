@@ -2,17 +2,21 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { signOut, useSession } from "next-auth/react";
-import { Check, KeyRound, Loader2 } from "lucide-react";
+import { useSession } from "next-auth/react";
+import { KeyRound } from "lucide-react";
+import { AnimatedCheck } from "@/components/ui/animated-check";
+import { Spinner } from "@/components/ui/spinner";
 import { buttonVariants } from "@/components/ui/button";
 import { Form, FormStatus, SubmitButton } from "@/components/ui/form";
 import { Field } from "@/components/ui/form-layout";
 import { PasswordInput } from "@/components/ui/form-inputs";
+import { useSignOut } from "@/components/account/use-sign-out";
 import { changePassword } from "@/lib/actions/account";
 import { cn } from "@/lib/utils";
 
 export function ChangePasswordForm({ required, home }) {
   const { update } = useSession();
+  const { status: signOutStatus, signOut } = useSignOut();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -84,15 +88,15 @@ export function ChangePasswordForm({ required, home }) {
 
         <ul className="space-y-1.5 pt-1" aria-label="Password requirements">
           {checks.map((c) => (
-            <li key={c.text} className={cn("flex items-center gap-2 text-xs", c.ok ? "text-primary" : "text-muted-foreground")}>
+            <li key={c.text} className={cn("flex items-center gap-2 text-xs transition-colors duration-(--motion-fast)", c.ok ? "text-primary" : "text-muted-foreground")}>
               <span
                 className={cn(
-                  "flex h-4 w-4 items-center justify-center rounded-full border",
+                  "flex h-4 w-4 items-center justify-center rounded-full border transition-colors duration-(--motion-fast)",
                   c.ok ? "border-primary bg-primary text-primary-foreground" : "border-border"
                 )}
                 aria-hidden="true"
               >
-                {c.ok ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
+                {c.ok ? <AnimatedCheck className="size-3" strokeWidth={3} /> : null}
               </span>
               {c.text}
               <span className="sr-only">{c.ok ? "(done)" : "(not yet)"}</span>
@@ -104,12 +108,7 @@ export function ChangePasswordForm({ required, home }) {
 
         <SubmitButton
           disabled={done}
-          pendingText={
-            <>
-              <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />
-              Saving…
-            </>
-          }
+          pendingText="Saving…"
           className="w-full h-11 rounded-lg text-sm font-semibold">
           Save new password
         </SubmitButton>
@@ -117,8 +116,11 @@ export function ChangePasswordForm({ required, home }) {
 
       <div className="mt-5 flex items-center justify-between text-xs">
         {required ? (
-          <button type="button" onClick={() => signOut({ callbackUrl: "/login" })} className="text-muted-foreground hover:text-foreground">
-            Sign out instead
+          <button type="button" onClick={signOut} aria-disabled={signOutStatus === "pending"} className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground max-md:min-h-11">
+            {signOutStatus === "pending" ? <Spinner className="size-3" /> : null}
+            <span aria-live="polite">
+              {{ idle: "Sign out instead", pending: "Signing out…", failed: "Couldn't sign out. Try again" }[signOutStatus]}
+            </span>
           </button>
         ) : (
           <Link href={home} className={cn(buttonVariants({ variant: "link" }), "h-auto p-0 text-xs")}>

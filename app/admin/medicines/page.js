@@ -5,7 +5,7 @@ import { listStateFrom } from "@/lib/list-state";
 
 export default async function MedicinesPage({ searchParams }) {
   const initial = listStateFrom(await searchParams, ["dosageForm"]);
-  const { rows, server } = await medicineRows({ q: initial.q, page: initial.page });
+  const { rows, server } = await medicineRows({ q: initial.q, page: initial.page, sort: initial.sort });
 
   return (
     <PageShell>

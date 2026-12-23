@@ -1,9 +1,11 @@
 "use client"
 
 import * as React from "react"
-import { cn } from "@/lib/utils"
+import { cn, scrollBehavior } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { Collapse } from "@/components/ui/collapse"
 import { FormError } from "@/components/ui/form-error"
+import { useLeaveGuard } from "@/components/ui/leave-guard"
 
 /**
  * Form controller: inline validation for every field, the same way everywhere.
@@ -22,14 +24,19 @@ import { FormError } from "@/components/ui/form-error"
  * `onSubmit(formData, ctx)` returns the action result. On `{ error }` the
  * form leaves the pending state; on success it stays pending (the caller is
  * usually navigating away) unless `keepPendingOnSuccess={false}`.
+ *
+ * `guard` warns before typed work is lost (links, Cancel via confirmLeave(),
+ * closing the tab). `apiRef` receives { dirty() } for a surrounding dialog.
  */
 const FormContext = React.createContext(null)
+
+const snapshot = (form) => JSON.stringify([...new FormData(form)].map(([k, v]) => [k, String(v)]))
 
 export function useFormContext() {
   return React.useContext(FormContext)
 }
 
-export function Form({ onSubmit, children, className, keepPendingOnSuccess = true, id: idProp, ...props }) {
+export function Form({ onSubmit, children, className, keepPendingOnSuccess = true, guard = false, apiRef, id: idProp, ...props }) {
   const autoId = React.useId()
   const formId = idProp || autoId
   const formRef = React.useRef(null)
@@ -49,6 +56,19 @@ export function Form({ onSubmit, children, className, keepPendingOnSuccess = tru
     submittedRef.current = submitted
     pendingRef.current = pending
   }, [touched, submitted, pending])
+
+  // Dirty = different from how it opened, so undoing a change counts as clean.
+  const opened = React.useRef(null)
+  const savedRef = React.useRef(false)
+  React.useEffect(() => {
+    opened.current = snapshot(formRef.current)
+  }, [])
+  const dirty = React.useCallback(
+    () => !savedRef.current && Boolean(formRef.current) && opened.current !== null && snapshot(formRef.current) !== opened.current,
+    []
+  )
+  React.useImperativeHandle(apiRef, () => ({ dirty }), [dirty])
+  useLeaveGuard(guard ? { dirty } : null)
 
   const setError = React.useCallback((name, message) => {
     setErrors((prev) => (prev[name] === message || (!prev[name] && !message) ? prev : { ...prev, [name]: message }))
@@ -88,6 +108,17 @@ export function Form({ onSubmit, children, className, keepPendingOnSuccess = tru
     [runField]
   )
 
+  /** The current content and how many fields are invalid, without showing any error. */
+  const inspect = React.useCallback(
+    (form, ctx) => {
+      let invalid = 0
+      for (const [name] of fields.current) if (runField(name, undefined, ctx)) invalid++
+      return { formData: new FormData(form), invalid }
+    },
+    [runField]
+  )
+  const element = React.useCallback(() => formRef.current, [])
+
   /** Applies a server result: field errors inline, message in the banner. */
   const applyResult = React.useCallback((res) => {
     setResult(res ?? null)
@@ -115,8 +146,11 @@ export function Form({ onSubmit, children, className, keepPendingOnSuccess = tru
           pendingRef.current = false
           setPending(false)
         } else {
+          savedRef.current = true
           setResult(res ?? null)
           if (!keepPendingOnSuccess) {
+            savedRef.current = false
+            if (formRef.current) opened.current = snapshot(formRef.current)
             pendingRef.current = false
             setPending(false)
           }
@@ -169,8 +203,8 @@ export function Form({ onSubmit, children, className, keepPendingOnSuccess = tru
   const errorId = React.useCallback((name) => `${formId}-${String(name).replace(/[^\w-]/g, "_")}-error`, [formId])
 
   const ctx = React.useMemo(
-    () => ({ formId, errors, pending, summary, submitted, result, validate, submit, setError, errorId, register, changed, blurred }),
-    [formId, errors, pending, summary, submitted, result, validate, submit, setError, errorId, register, changed, blurred]
+    () => ({ formId, errors, pending, summary, submitted, result, validate, submit, inspect, element, setError, errorId, register, changed, blurred }),
+    [formId, errors, pending, summary, submitted, result, validate, submit, inspect, element, setError, errorId, register, changed, blurred]
   )
 
   return (
@@ -219,7 +253,7 @@ export function useFormField(name, { validate, getValue }) {
         const el = elRef.current
         if (!el) return
         el.focus?.({ preventScroll: true })
-        el.scrollIntoView?.({ block: "center", behavior: "smooth" })
+        el.scrollIntoView?.({ block: "center", behavior: scrollBehavior() })
       },
       el: () => elRef.current,
     })
@@ -241,9 +275,13 @@ export function FieldErrorText({ name, className }) {
   const form = React.useContext(FormContext)
   const error = form?.errors[name]
   return (
-    <p id={form ? form.errorId(name) : undefined} aria-live="polite" className={cn("text-xs font-medium text-destructive empty:hidden", className)}>
-      {error || ""}
-    </p>
+    <Collapse value={error || ""}>
+      {(message) => (
+        <p id={form ? form.errorId(name) : undefined} aria-live="polite" className={cn("text-xs font-medium text-destructive", className)}>
+          {message}
+        </p>
+      )}
+    </Collapse>
   )
 }
 
@@ -257,21 +295,27 @@ export function FormStatus({ action, variant = "page" }) {
   if (!form) return null
   const open = Object.values(form.errors).filter(Boolean).length
   const message = form.summary || (form.submitted && open ? (open === 1 ? "1 field needs attention" : `${open} fields need attention`) : "")
-  if (!message) return null
   return (
-    <FormError variant={variant} action={typeof action === "function" ? action(form.result) : action}>
-      {message}
-    </FormError>
+    <Collapse value={message}>
+      {(text) => (
+        <FormError variant={variant} action={typeof action === "function" ? action(form.result) : action}>
+          {text}
+        </FormError>
+      )}
+    </Collapse>
   )
 }
 
-/** Submit button wired to the form's pending state. */
+/** Submit button wired to the form's pending state. `pendingText` is what screen readers hear. */
 export function SubmitButton({ children, pendingText, disabled, className, ...props }) {
   const form = React.useContext(FormContext)
-  const pending = form?.pending
+  const pending = Boolean(form?.pending)
   return (
-    <Button type="submit" disabled={pending || disabled} className={className} {...props}>
-      {pending && pendingText ? pendingText : children}
-    </Button>
+    <>
+      <span role="status" className="sr-only">{pending ? pendingText : ""}</span>
+      <Button type="submit" loading={pending} disabled={disabled} className={className} {...props}>
+        {children}
+      </Button>
+    </>
   )
 }

@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { LinkPendingContent } from "@/components/ui/link-pending"
 
 /**
  * A titled list block: bordered, with a small header row and an optional
@@ -10,8 +11,8 @@ function Panel({ title, href, linkLabel = "View all", children }) {
       <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
         <h2 className="text-sm font-semibold">{title}</h2>
         {href ? (
-          <Link href={href} className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
-            {linkLabel}
+          <Link href={href} className="relative max-md:-my-3 max-md:py-3.5 text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+            <LinkPendingContent>{linkLabel}</LinkPendingContent>
           </Link>
         ) : null}
       </div>

@@ -4,11 +4,12 @@ import * as React from "react"
 import Link from "next/link"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { LinkPendingContent } from "@/components/ui/link-pending"
 import { PAGE_SIZES, pageWindow } from "@/lib/list-state"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 const btn =
-  "inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded-lg border border-border bg-background px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:pointer-events-none aria-disabled:opacity-40"
+  "relative inline-flex h-11 min-w-11 md:h-9 md:min-w-9 items-center justify-center gap-1 rounded-lg border border-border bg-background px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:pointer-events-none aria-disabled:opacity-40"
 
 /** One page button: a Link for server-paged lists, a button otherwise. */
 function Control({ target, disabled, label, children, current, hrefFor, onPageChange }) {
@@ -23,7 +24,7 @@ function Control({ target, disabled, label, children, current, hrefFor, onPageCh
       <span {...common}>{children}</span>
     ) : (
       <Link href={hrefFor(target)} scroll={false} {...common}>
-        {children}
+        <LinkPendingContent>{children}</LinkPendingContent>
       </Link>
     )
   }
@@ -31,6 +32,15 @@ function Control({ target, disabled, label, children, current, hrefFor, onPageCh
     <button type="button" disabled={disabled} onClick={() => onPageChange(target)} {...common}>
       {children}
     </button>
+  )
+}
+
+/** Tells screen readers what a list shows. Keep it mounted, also when nothing matches. */
+function ListStatus({ text }) {
+  return (
+    <p role="status" className="sr-only">
+      {text}
+    </p>
   )
 }
 
@@ -46,7 +56,7 @@ function Pagination({ page, lastPage, from, to, total, unfilteredTotal, pageSize
   const pages = pageWindow(page, lastPage)
   return (
     <nav aria-label="Pagination" className={cn("flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between", className)}>
-      <p className="text-xs text-muted-foreground" aria-live="polite">
+      <p className="text-xs text-muted-foreground">
         Showing <span className="font-medium text-foreground tabular-nums">{from.toLocaleString("en-GB")}–{to.toLocaleString("en-GB")}</span> of{" "}
         <span className="tabular-nums">{total.toLocaleString("en-GB")}</span> {noun}
         {unfilteredTotal && unfilteredTotal !== total ? <> (filtered from {unfilteredTotal.toLocaleString("en-GB")})</> : null}
@@ -97,4 +107,4 @@ function Pagination({ page, lastPage, from, to, total, unfilteredTotal, pageSize
   )
 }
 
-export { Pagination }
+export { ListStatus, Pagination }

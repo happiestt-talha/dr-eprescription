@@ -26,7 +26,7 @@ export function Breadcrumbs({ segments }) {
             {seg.href && !isLast ? (
               <Link
                 href={seg.href}
-                className="hover:text-foreground transition-colors truncate max-w-[160px]"
+                className="max-md:-my-3 max-md:py-3 hover:text-foreground transition-colors truncate max-w-[160px]"
               >
                 {seg.label}
               </Link>

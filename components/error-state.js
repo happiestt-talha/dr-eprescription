@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { useContext, useEffect, useState, useTransition } from "react";
 import { SessionContext } from "next-auth/react";
-import { Check, Copy, LifeBuoy, Loader2, RotateCw, Wifi, WifiOff } from "lucide-react";
+import { Copy, LifeBuoy, RotateCw, Wifi, WifiOff } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { Logo, LogoMark } from "@/components/brand/logo";
+import { AnimatedCheck } from "@/components/ui/animated-check";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/datetime";
 import { ROLE_HOME } from "@/lib/roles";
+import { useOnline } from "@/lib/use-online";
 import { cn } from "@/lib/utils";
 
 // Tone-on-tone background mark: barely darker than the page, in either theme.
@@ -17,21 +20,6 @@ const TONE = {
 };
 
 const CARD = "rounded-lg border border-border bg-card";
-
-function useOnline() {
-  const [online, setOnline] = useState(true);
-  useEffect(() => {
-    const update = () => setOnline(navigator.onLine);
-    update();
-    window.addEventListener("online", update);
-    window.addEventListener("offline", update);
-    return () => {
-      window.removeEventListener("online", update);
-      window.removeEventListener("offline", update);
-    };
-  }, []);
-  return online;
-}
 
 /**
  * Role-aware home link. Reads the session context directly (not useSession)
@@ -81,7 +69,7 @@ function CopyReference({ digest, occurredAt }) {
         <p className="text-xs text-muted-foreground">{occurredAt}</p>
       </div>
       <Button variant="outline" size="lg" onClick={copy} className="px-3" aria-live="polite">
-        {copied ? <Check className="h-4 w-4 mr-1.5" aria-hidden="true" /> : <Copy className="h-4 w-4 mr-1.5" aria-hidden="true" />}
+        {copied ? <AnimatedCheck className="mr-1.5" /> : <Copy className="h-4 w-4 mr-1.5" aria-hidden="true" />}
         {copied ? "Copied" : "Copy"}
       </Button>
     </div>
@@ -123,7 +111,7 @@ function Actions({ onRetry, home }) {
       {onRetry && (
         <Button size="touch" disabled={retrying} onClick={() => startRetry(() => onRetry())}>
           {retrying ? (
-            <Loader2 className="h-4 w-4 mr-1.5 animate-spin" aria-hidden="true" />
+            <Spinner className="mr-1.5" />
           ) : (
             <RotateCw className="h-4 w-4 mr-1.5" aria-hidden="true" />
           )}
@@ -201,7 +189,7 @@ export function ErrorState({ error, onRetry, variant = "inline" }) {
 
       <main className="relative flex-1 flex items-center px-6 py-12 md:px-12">
         <div className="mx-auto w-full max-w-5xl grid gap-12 md:grid-cols-[1.15fr_1fr] md:items-center">
-          <section className="animate-in fade-in-0 slide-in-from-bottom-1 duration-500">
+          <section className="animate-in fade-in-0 slide-in-from-bottom-1 duration-(--motion-slow)">
             <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Error</p>
             <h1 className="mt-4 font-display text-5xl leading-none tracking-[-0.015em] md:text-7xl">
               This page <span className="italic text-primary">didn&apos;t load.</span>
@@ -212,7 +200,7 @@ export function ErrorState({ error, onRetry, variant = "inline" }) {
             </div>
           </section>
 
-          <section className="space-y-4 animate-in fade-in-0 slide-in-from-bottom-2 duration-700" aria-label="What you can try">
+          <section className="space-y-4 animate-in fade-in-0 slide-in-from-bottom-2 duration-(--motion-slow)" aria-label="What you can try">
             <div className={cn(CARD, "p-2")}>
               <p className="px-3 pt-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
                 What you can try

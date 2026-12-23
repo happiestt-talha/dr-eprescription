@@ -68,12 +68,39 @@
   --shadow-sm: 0 1px 3px 0 oklch(0.15 0 0 / 0.06), 0 1px 2px -1px oklch(0.15 0 0 / 0.06);
   --shadow-md: 0 4px 6px -1px oklch(0.15 0 0 / 0.07), 0 2px 4px -2px oklch(0.15 0 0 / 0.05);
   --shadow-lg: 0 10px 15px -3px oklch(0.15 0 0 / 0.08), 0 4px 6px -4px oklch(0.15 0 0 / 0.04);
+
+  /* Motion: calm and quick. `ease-standard` for things that move or change,
+     `ease-enter` for things that appear. Durations: `duration-(--motion-fast)`. */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0, 0, 0, 1);
+  --animate-skeleton: skeleton-in var(--motion-base) ease-out var(--motion-fast) both;
+  --animate-skeleton-sheen: skeleton-sheen 1.6s ease-in-out infinite;
+
+  --animate-check: check-draw var(--motion-slow) var(--ease-enter) both;
+
+  @keyframes check-draw {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
+  /* Waits --motion-fast before showing, so quick loads never flash a skeleton. */
+  @keyframes skeleton-in {
+    from { opacity: 0; }
+  }
+  @keyframes skeleton-sheen {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
+  }
 }
 
 /* ═══════════════════════════════════════════════
    LIGHT MODE — MedScript sage on near-white paper
    ═══════════════════════════════════════════════ */
 :root {
+  /* Motion: hover/press, small changes, panels and pages */
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-slow: 250ms;
+
   /* Core surfaces */
   --background: oklch(0.985 0.002 165);
   --foreground: oklch(0.17 0.02 165);
@@ -215,5 +242,159 @@
   }
   html {
     @apply font-sans;
+  }
+}
+/* Page transitions (components/ui/page-transition.jsx) */
+@keyframes page-fade {
+  from { opacity: 0; }
+}
+@keyframes page-rise {
+  from { transform: translateY(6px); }
+}
+/* Clicks go through to the live page while it animates. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(.page-exit) {
+  animation: page-fade var(--motion-fast) ease-out reverse both;
+}
+::view-transition-new(.page-reveal) {
+  animation: page-fade var(--motion-base) ease-out both;
+}
+::view-transition-new(.page-enter) {
+  animation:
+    page-fade var(--motion-base) ease-out both,
+    page-rise var(--motion-base) cubic-bezier(0, 0, 0, 1) both;
+}
+
+/* Reduced motion: things still fade and spinners still turn (they carry
+   meaning), but nothing slides, zooms, sweeps or smooth-scrolls. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    /* tw-animate-css enter/exit offsets */
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-enter-scale: 1 !important;
+    --tw-enter-rotate: 0 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
+    --tw-exit-scale: 1 !important;
+    --tw-exit-rotate: 0 !important;
+    transition-property: color, background-color, border-color, box-shadow, opacity !important;
+    scroll-behavior: auto !important;
+  }
+  .animate-skeleton-sheen {
+    animation: none !important;
+  }
+  ::view-transition-new(.page-enter) {
+    animation: page-fade var(--motion-base) ease-out both;
+  }
+}
+
+/* A sticky button bar never covers the field that has focus or the caret. */
+html:has([data-sticky-actions="always"]) {
+  scroll-padding-bottom: calc(6rem + var(--safe-bottom));
+}
+@media (width < 40rem) {
+  html:has([data-sticky-actions]) {
+    scroll-padding-bottom: calc(9rem + var(--safe-bottom));
+  }
+}
+
+/* Lists (components/ui/data-list.jsx). Headings stick to the top of the page,
+   or under the patient portal's top bar, unless the table scrolls sideways. */
+[data-list-table] th {
+  background: color-mix(in oklab, var(--muted) 50%, var(--card));
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+[data-list-table][data-fits] th {
+  position: sticky;
+  top: var(--list-top, 0px);
+  z-index: 10;
+}
+/* Compact rows, chosen per device (lib/density.js). Phones show cards instead. */
+[data-density="compact"] [data-list-table] {
+  & td {
+    padding-block: 0.125rem;
+  }
+  & [data-row-actions] :is(a, button) {
+    height: 1.75rem;
+    min-height: 1.75rem;
+  }
+  & [data-row-toggle] {
+    min-height: 1.75rem;
+  }
+}
+/* The touch area must not reach into the next row. */
+[data-density="compact"] [data-list-table] [data-slot="switch"]::after {
+  inset-block: -0.25rem;
+}
+[data-density="compact"] [data-skeleton-row="actions"] {
+  height: 2.0625rem;
+}
+[data-density="compact"] [data-skeleton-row="text"] {
+  height: 1.5625rem;
+}
+@media print {
+  [data-list-table][data-fits] th {
+    position: static;
+  }
+}
+
+/* Phones (Stage 10 of docs/ux-plan.md). */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --phone-header: calc(3.5rem + var(--safe-top));
+}
+@media screen {
+  /* Sideways, the camera cut-out is on the left or right. */
+  body {
+    padding-inline: var(--safe-left) var(--safe-right);
+  }
+}
+/* Staff bottom bar (components/portal/bottom-nav.js). Form pages hide it,
+   because their save bar sits there (data-form-page is set by FormPage). */
+@media screen and (width < 48rem) {
+  html:has([data-form-page]) [data-bottom-nav] {
+    display: none;
+  }
+  html:has([data-bottom-nav]):not(:has([data-form-page])) {
+    --bottom-bar: calc(3.5rem + 1px + var(--safe-bottom));
+    scroll-padding-bottom: calc(var(--bottom-bar) + 1rem);
+  }
+  html:has([data-bottom-nav]):not(:has([data-form-page])) main {
+    padding-bottom: var(--bottom-bar);
+  }
+}
+/* The prescription form reports its own saving, so the offline message is short there. */
+html:has([data-sticky-actions="always"]) [data-offline-detail] {
+  display: none;
+}
+/* The sticky header never covers what has focus. */
+html:has([data-top-bar]) {
+  scroll-padding-top: calc(var(--phone-header) + 0.5rem);
+}
+@media screen and (width < 48rem) {
+  html:has([data-bottom-nav]) {
+    scroll-padding-top: calc(var(--phone-header) + 0.5rem);
+  }
+  /* Room for the offline message, so it doesn't cover the page title. */
+  html:has([data-offline]) main {
+    padding-top: 4.25rem;
+  }
+  html:has([data-offline]):has([data-sticky-actions="always"]) main {
+    padding-top: 3rem;
+  }
+}
+/* iPhones zoom in when a field's text is under 16px, at any width. */
+@media (pointer: coarse) {
+  input,
+  textarea {
+    font-size: 1rem;
   }
 }

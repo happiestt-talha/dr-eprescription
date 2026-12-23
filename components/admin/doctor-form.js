@@ -2,16 +2,18 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { createDoctor, updateDoctor } from "@/lib/actions/doctors";
 import { checkDoctorUnique } from "@/lib/actions/lookup";
 import { DuplicateNotice, UniqueStatus, useUniqueCheck } from "@/components/ui/unique-check";
 import { isValidEmail } from "@/lib/sanitize";
 import { Button } from "@/components/ui/button";
+import { toastSuccess } from "@/components/ui/toast";
+import { LinkButton } from "@/components/ui/link-button";
 import { Input } from "@/components/ui/input";
 import { CodeInput, EmailInput, NameInput, PasswordInput, PhoneInput, TextInput, TitleInput } from "@/components/ui/form-inputs";
 import { Field, FormActions, FormSection } from "@/components/ui/form-layout";
 import { Form, FormStatus, SubmitButton } from "@/components/ui/form";
+import { confirmLeave } from "@/components/ui/leave-guard";
 import { LIMITS } from "@/lib/rules";
 
 const FIELD = "h-11 md:h-10";
@@ -71,9 +73,9 @@ export function DoctorForm({ mode = "create", doctorId, initialValues = {}, emai
         meta={match.isActive ? "Active account" : "Account deactivated"}
         note={!match.isActive && mode === "create" ? "Reactivate this doctor from their page instead of creating a new account." : undefined}
         actions={
-          <Button nativeButton={false} render={<Link href={`/admin/doctors/${match.id}`} />} className="h-10 px-4">
+          <LinkButton href={`/admin/doctors/${match.id}`} className="h-10 px-4">
             {match.isActive ? "Open doctor" : "Open & reactivate"}
-          </Button>
+          </LinkButton>
         }
       />
     );
@@ -83,6 +85,7 @@ export function DoctorForm({ mode = "create", doctorId, initialValues = {}, emai
     const res = mode === "edit" ? await updateDoctor(doctorId, formData) : await createDoctor(formData);
     if (!res?.error) {
       // Stays pending while navigating, so the doctor can't be created twice.
+      toastSuccess(mode === "edit" ? "Changes saved" : "Doctor added");
       router.push("/admin/doctors");
       router.refresh();
     }
@@ -90,7 +93,7 @@ export function DoctorForm({ mode = "create", doctorId, initialValues = {}, emai
   }
 
   return (
-    <Form onSubmit={handleSubmit}>
+    <Form onSubmit={handleSubmit} guard>
       <FormSection title="Sign-in account" description="The doctor signs in with this email address.">
         {mode === "edit" ? (
           <Field label="Account email" htmlFor="email" span="full" hint="The login email can't be changed here.">
@@ -134,7 +137,7 @@ export function DoctorForm({ mode = "create", doctorId, initialValues = {}, emai
       <FormStatus />
 
       <FormActions>
-        <Button type="button" variant="outline" className="h-11 px-5" onClick={() => router.back()}>
+        <Button type="button" variant="outline" className="h-11 px-5" onClick={() => confirmLeave(() => router.back())}>
           Cancel
         </Button>
         <SubmitButton disabled={duplicateFound} pendingText="Saving…" className="h-11 px-6">

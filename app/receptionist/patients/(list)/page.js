@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { PageHeader, PageShell } from "@/components/ui/page-header";
 import { PatientsList } from "@/components/lists/patients-list";
 import { Plus } from "lucide-react";
@@ -11,7 +10,7 @@ export default async function ReceptionistPatientsPage({ searchParams }) {
   // Every patient A–Z, searched and paged in the browser (server paging only
   // for very large clinics, see lib/lists.js).
   const initial = listStateFrom(params, ["gender"]);
-  const list = await patientRows({ q: initial.q, page: initial.page });
+  const list = await patientRows({ q: initial.q, page: initial.page, sort: initial.sort });
 
   return (
     <PageShell>
@@ -19,10 +18,10 @@ export default async function ReceptionistPatientsPage({ searchParams }) {
         title="Patients"
         description="Find a patient to see their visit history or book an appointment."
         actions={
-          <Button size="touch" nativeButton={false} render={<Link href="/receptionist/patients/new" />}>
+          <LinkButton href="/receptionist/patients/new" size="touch">
             <Plus strokeWidth={1.75} />
             Register patient
-          </Button>
+          </LinkButton>
         }
       />
 

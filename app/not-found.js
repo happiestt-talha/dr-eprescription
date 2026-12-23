@@ -68,7 +68,7 @@ export default async function NotFound() {
 
       <main className="relative flex-1 flex items-center px-6 py-12 md:px-12">
         <div className="mx-auto w-full max-w-5xl grid gap-12 md:grid-cols-[1.15fr_1fr] md:items-center">
-          <section className="animate-in fade-in-0 slide-in-from-bottom-1 duration-500">
+          <section className="animate-in fade-in-0 slide-in-from-bottom-1 duration-(--motion-slow)">
             <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Error 404</p>
             <h1 className="mt-4 font-display text-5xl leading-none tracking-[-0.015em] md:text-7xl">
               Page <span className="italic text-primary">not found.</span>
@@ -84,7 +84,7 @@ export default async function NotFound() {
             </div>
           </section>
 
-          <section className="space-y-4 animate-in fade-in-0 slide-in-from-bottom-2 duration-700" aria-label="Where to go next">
+          <section className="space-y-4 animate-in fade-in-0 slide-in-from-bottom-2 duration-(--motion-slow)" aria-label="Where to go next">
             <div className="rounded-lg border border-border bg-card p-2">
               <p className="px-3 pt-2 pb-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">Go to</p>
               <ul>

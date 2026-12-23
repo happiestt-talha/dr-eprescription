@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { PrescriptionView, verifyUrlFor } from "@/components/prescriptions/prescription-view";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { DownloadLink } from "@/components/ui/download-link";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { PageHeader, PageShell } from "@/components/ui/page-header";
 import { Download } from "lucide-react";
@@ -45,14 +46,12 @@ export default async function PatientPrescriptionViewPage({ params }) {
         title={`Prescription ${rx.prescriptionCode}`}
         description="A pharmacy can scan this QR code to confirm the prescription is genuine. You can also download it as a PDF."
         actions={
-          <Button
-            size="touch"
-            nativeButton={false}
-            render={<a href={`/api/prescriptions/${rx.id}/pdf`} target="_blank" rel="noopener noreferrer" />}
-          >
-            <Download strokeWidth={1.75} aria-hidden="true" />
+          <DownloadLink
+            href={`/api/prescriptions/${rx.id}/pdf`}
+            icon={<Download strokeWidth={1.75} aria-hidden="true" />}
+            className={buttonVariants({ size: "touch" })}>
             Download PDF
-          </Button>
+          </DownloadLink>
         }
       />
 

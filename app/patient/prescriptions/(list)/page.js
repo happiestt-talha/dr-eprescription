@@ -11,7 +11,7 @@ export default async function PatientPrescriptionsPage({ searchParams }) {
   const patient = await prisma.patient.findUnique({ where: { userId: session.user.id }, select: { id: true, fullName: true, patientCode: true } });
   if (!patient) notFound();
   const initial = listStateFrom(query);
-  const { rows, server } = await historyRows(patient.id, { viewer: "patient", q: initial.q, page: initial.page });
+  const { rows, server } = await historyRows(patient.id, { viewer: "patient", q: initial.q, page: initial.page, sort: initial.sort });
 
   return (
     <PageShell className="mx-auto max-w-5xl">

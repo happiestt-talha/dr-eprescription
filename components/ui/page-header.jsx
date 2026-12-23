@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils"
+import { PageTransition } from "@/components/ui/page-transition"
 
 /**
  * The one page title block: h1, optional one-line description, optional
@@ -17,9 +18,16 @@ function PageHeader({ title, description, actions, className }) {
   )
 }
 
-/** Standard page padding and vertical rhythm for list and detail pages. */
-function PageShell({ children, className }) {
-  return <div className={cn("w-full min-w-0 space-y-6 p-4 sm:p-6 lg:px-8", className)}>{children}</div>
+/**
+ * Standard page padding and vertical rhythm for list and detail pages, with
+ * the page transition. `skeleton` marks a loading outline (page-skeletons.jsx).
+ */
+function PageShell({ children, className, skeleton }) {
+  return (
+    <PageTransition skeleton={skeleton}>
+      <div className={cn("w-full min-w-0 space-y-6 p-4 sm:p-6 lg:px-8", className)}>{children}</div>
+    </PageTransition>
+  )
 }
 
 export { PageHeader, PageShell }

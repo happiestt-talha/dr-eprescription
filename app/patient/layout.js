@@ -9,17 +9,20 @@ export default async function PatientLayout({ children }) {
   if (!session) redirect("/login");
   if (session.user.role !== "patient") redirect("/login");
 
-  const patient = await prisma.patient.findUnique({
-    where: { userId: session.user.id },
-    select: { fullName: true },
-  });
+  // Not awaited: the page shouldn't wait for a name (AccountMenu streams it in).
+  const { id, email } = session.user;
+  const name = prisma.patient
+    .findUnique({ where: { userId: id }, select: { fullName: true } })
+    .then((p) => p?.fullName || email)
+    .catch(() => email);
 
   return (
     <div className="min-h-screen flex flex-col w-full overflow-x-clip">
       <div className="contents print:hidden">
-        <PatientTopBar name={patient?.fullName || session.user.email} />
+        <PatientTopBar name={name} />
       </div>
-      <main className="flex-1 min-w-0 w-full">{children}</main>
+      {/* --list-top: list headings stick below the top bar. */}
+      <main className="flex-1 min-w-0 w-full pb-(--safe-bottom) [--list-top:var(--phone-header)]">{children}</main>
     </div>
   );
 }

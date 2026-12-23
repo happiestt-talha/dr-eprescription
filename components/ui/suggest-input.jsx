@@ -60,13 +60,13 @@ function SuggestInput({ id, name, value, onValueChange, suggest, validate, place
       />
       <Autocomplete.Portal>
         <Autocomplete.Positioner sideOffset={4} align="start" className="isolate z-50">
-          <Autocomplete.Popup className="max-h-[min(16rem,var(--available-height))] w-[max(var(--anchor-width),12rem)] max-w-[calc(100vw-2rem)] origin-(--transform-origin) overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 empty:hidden data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0">
+          <Autocomplete.Popup className={cn(!items.length && "hidden", "max-h-[min(16rem,var(--available-height))] w-[max(var(--anchor-width),12rem)] max-w-[calc(100vw-2rem)] origin-(--transform-origin) overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-(--motion-fast) data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0")}>
             <Autocomplete.List>
               {(item) => (
                 <Autocomplete.Item
                   key={item}
                   value={item}
-                  className="flex cursor-default items-center rounded-md px-2 py-1.5 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground">
+                  className="flex cursor-default items-center rounded-md max-md:min-h-11 px-2 py-1.5 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground">
                   {item}
                 </Autocomplete.Item>
               )}
@@ -86,7 +86,7 @@ function SuggestInput({ id, name, value, onValueChange, suggest, validate, place
  */
 function QuickChips({ targetId, chips, label = "Quick add" }) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={`${label} for this field`}>
+    <div className="flex flex-wrap items-center gap-1.5 max-md:gap-y-4 max-md:py-2" role="group" aria-label={`${label} for this field`}>
       {chips.map((chip) => (
         <button
           key={chip}
@@ -99,7 +99,8 @@ function QuickChips({ targetId, chips, label = "Quick add" }) {
             setter ? setter.call(el, next) : (el.value = next)
             el.dispatchEvent(new Event("input", { bubbles: true }))
           }}
-          className="inline-flex h-7 items-center gap-1 rounded-full border border-border px-2.5 text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          // On phones the chip looks the same but reacts to a 44px tall area.
+          className="relative inline-flex h-7 max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2 items-center gap-1 rounded-full border border-border px-2.5 text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           <Plus className="size-3" aria-hidden="true" />
           {chip}
         </button>

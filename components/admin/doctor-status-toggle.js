@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { toastSuccess } from "@/components/ui/toast";
 import { toggleDoctorActive } from "@/lib/actions/doctors";
+import { useServerValue } from "@/lib/use-server-value";
 
 export function DoctorStatusToggle({ doctorId, doctorName, isActive }) {
-  const router = useRouter();
-  const [active, setActive] = useState(isActive);
+  const [active, setActive] = useServerValue(isActive);
   const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
 
@@ -17,24 +18,32 @@ export function DoctorStatusToggle({ doctorId, doctorName, isActive }) {
     startTransition(async () => {
       try {
         const res = await toggleDoctorActive(doctorId, checked);
-        if (res?.error) throw new Error(res.error);
-        router.refresh();
-      } catch (err) {
+        if (res?.error) {
+          setActive(!checked);
+          setError(res.error);
+          return;
+        }
+        toastSuccess(checked ? "Doctor activated" : "Doctor deactivated");
+      } catch {
         // Roll back the optimistic switch, as the other inline controls do.
         setActive(!checked);
-        setError(err?.message && err.message !== "Failed to fetch" ? err.message : "Couldn't reach the server. Check your connection and try again.");
+        setError("Couldn't reach the server. Check your connection and try again.");
       }
     });
   }
 
   return (
-    <div className="flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-1">
-      <Switch
-        checked={active}
-        disabled={isPending}
-        onCheckedChange={handleChange}
-        aria-label={`${active ? "Deactivate" : "Activate"} ${doctorName ? `Dr. ${doctorName}` : "doctor"}`}
-      />
+    // Near misses on the switch mustn't open the doctor (data-row-ignore).
+    <div data-row-ignore data-row-toggle className="flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-1">
+      <span className="relative flex">
+        <Switch
+          checked={active}
+          disabled={isPending}
+          onCheckedChange={handleChange}
+          aria-label={`${active ? "Deactivate" : "Activate"} ${doctorName ? `Dr. ${doctorName}` : "doctor"}`}
+        />
+        {isPending ? <Spinner label="Updating" className="absolute top-1/2 left-full -mt-1.5 ml-1.5 size-3 text-muted-foreground" /> : null}
+      </span>
       {error && (
         <p role="alert" className="text-xs text-destructive max-w-40 text-center">
           {error}

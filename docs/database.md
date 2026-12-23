@@ -40,20 +40,21 @@ Every FK is `ON DELETE RESTRICT` **except** `patients.userId` and `appointments.
 ## Domain rules (enforced in code, not in the DB)
 
 - **Phones** are stored as `+923XXXXXXXXX` (Pakistani mobile). This covers `patients.phone` and the patient's login in `users.email`, `patients.emergencyContact` and `doctors.phone`. Existing data was converted on 2026-10-29 by `scripts/normalize-phones.js`. Login also accepts the legacy `03…` form.
-- **Emails** are stored lowercased and must pass the strict check in `lib/sanitize.js`. **CNIC** is stored as `12345-1234567-1`. **Blood group** is one of A±, B±, AB±, O±.
+- **Emails** are stored lowercased and must pass the strict check in `lib/sanitize.js`: they finish at the first `.com`, `.pk`, `.org`, `.net` or `.edu`, so `.com.pk` and other endings are refused. **CNIC** is stored as `12345-1234567-1`. **Blood group** is one of A±, B±, AB±, O±.
 - **Age comes from the date of birth.** It is never typed in. The patient form takes either an exact `dateOfBirth` or an approximate age, which is stored as 1 January of the matching year with `dobEstimated = true`. Display code uses `ageFromDob` / `formatAge` in `lib/datetime.js` (estimates show "≈"). `age` is still written (the age at save time) for old readers, and is only used as a fallback for rows without a date of birth. Migration `20261102120000_patient_dob_estimated` backfilled estimated dates of birth from `age` and `createdAt`.
 - **`users.mustChangePassword`:** set for every new patient and doctor (their password was handed over by someone else) and for accounts whose password was exposed. While it is set, the user can only use `/account/password`.
 
 - **Codes** (`lib/codes.js`): `PT-` plus 4 digits and `RX-` plus 5 digits. The next number is `MAX(existing numeric suffix) + 1`, read inside the create transaction; `withUniqueRetry` retries if a concurrent create took the same code. Seeded prescriptions use a different format, `RX-2026-NNNNN`, which the regex ignores, so the live database has both.
 - `qrCodeUrl` stores the **signed** verify path (`/verify/<code>?t=<sig>`) for prescriptions finalized after 2026-10-26. Older rows store the unsigned path.
 - **Finalized prescriptions are immutable.** `updatePrescription` refuses to change them. Finalizing requires a diagnosis, and every medicine row needs a medicine, dosage and frequency. Drafts have no requirements.
-- **Editing a draft** deletes and recreates its vitals, medicine rows and lab-test rows inside one transaction.
+- **Editing a draft** deletes and recreates its vitals, medicine rows and lab-test rows inside one transaction. Autosave does so only for the parts that changed, and refuses if the draft changed elsewhere since it was opened (`draftVersion` in `lib/prescriptions.js`, a hash of the content, not a column).
+- **Drafts can be discarded** by their own doctor (`discardDraft`): permanent, with the child rows, in one transaction. Finalized prescriptions can never be deleted. The newest draft's code can be reused after a discard.
 - **Patient registration** creates a `User` (role `patient`, `email = phone`, a random 8-hex-char temporary password) and a `Patient` in one transaction. Duplicate phone or CNIC is rejected.
 - Medicines and lab tests can't be deleted once any prescription references them.
 - **Audit actions written**:
   - `created_doctor`, `updated_doctor`, `activated_doctor`, `deactivated_doctor`
   - `registered_patient`, `updated_patient`
-  - `saved_draft_prescription`, `updated_draft_prescription`, `finalized_prescription`
+  - `saved_draft_prescription`, `updated_draft_prescription`, `finalized_prescription`, `discarded_draft_prescription`. Autosave writes the first two with `details.autosave`, at most once per 30 minutes for the same doctor and draft
   - `booked_appointment`, `updated_appointment_status`, `rescheduled_appointment`
   - `created_/updated_/deleted_medicine`, `created_/updated_/deleted_lab_test`
   - `generated_report`
@@ -113,4 +114,5 @@ The live data no longer matches a fresh seed (the seed makes 15 patients without
 
 - `prisma/seed.js` (`ALLOW_SEED_WIPE=true npx prisma db seed`): refuses without that flag or when `NODE_ENV=production`. Otherwise it **wipes all tables**, then seeds 5 doctors, 2 admins, 3 receptionists, 15 patients (no logins), 20 medicines, 15 lab tests, 15 prescriptions, 15 appointments, audit logs and reports.
 - `scripts/secure-demo-accounts.js` (`node --env-file=.env scripts/secure-demo-accounts.js [--apply]`): dry run by default. Rotates seed passwords, deactivates `admin@clinic.com`, strips "Dr." from doctor names, and audit-logs the changes (`reset_password`, `deactivated_user`).
+- `scripts/normalize-email-domains.js` (`node --env-file=.env scripts/normalize-email-domains.js [--apply]`): dry run by default. Moves logins on `clinic.com` and `medscript.test` to `@drclinic.pk`, skips addresses already in use, and audit-logs the changes (`normalized_email`). Applied to the live database on 2026-12-23.
 - `prisma/backfill-patient-logins.js` (`node --env-file=.env prisma/backfill-patient-logins.js`): creates a `User` for every patient with `userId = null` and prints the temporary passwords **once**, so save them. It is idempotent and skips phones that already have a user.

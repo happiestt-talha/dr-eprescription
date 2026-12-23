@@ -2,7 +2,8 @@
 
 import * as React from "react"
 import { cn } from "@/lib/utils"
-import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react"
+import { AlertTriangle, CheckCircle2 } from "lucide-react"
+import { Spinner } from "@/components/ui/spinner"
 
 /**
  * Asks the server whether a unique value (phone, CNIC, email, PMDC no.) is
@@ -54,7 +55,7 @@ function UniqueStatus({ status, clearText = "Available" }) {
   if (status === "checking") {
     return (
       <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground" aria-live="polite">
-        <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> Checking…
+        <Spinner className="size-3.5" /> Checking…
       </span>
     )
   }

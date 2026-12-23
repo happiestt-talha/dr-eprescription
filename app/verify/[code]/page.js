@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { verifyToken } from "@/lib/verify";
-import { Check, X } from "lucide-react";
+import { X } from "lucide-react";
+import { AnimatedCheck } from "@/components/ui/animated-check";
 import { Logo } from "@/components/brand/logo";
 import { formatDate } from "@/lib/datetime";
 import { firstParam } from "@/lib/utils";
@@ -52,7 +53,7 @@ export default async function VerifyPage({ params, searchParams }) {
             <>
               <div className="bg-success/12 px-5 py-3 text-success-strong">
                 <h1 className="flex items-center gap-2 font-semibold">
-                  <Check className="size-4" strokeWidth={2.5} aria-hidden="true" />
+                  <AnimatedCheck strokeWidth={2.5} />
                   Valid prescription
                 </h1>
                 <p className="mt-0.5 text-sm">

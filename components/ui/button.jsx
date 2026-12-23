@@ -1,9 +1,11 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
 import { cva } from "class-variance-authority";
 import { cn } from "cn"
+import { Spinner } from "@/components/ui/spinner"
 
+// Every button is at least 44px tall on phones (max-md:min-h-11), whatever its size.
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex max-md:min-h-11 shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,opacity,scale,translate] duration-(--motion-fast) outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -26,12 +28,12 @@ const buttonVariants = cva(
         lg: "h-9 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
         // 44px tap target on phones, normal height from md up.
         touch: "h-11 gap-2 px-4 md:h-9 md:px-3",
-        icon: "size-8",
+        icon: "size-8 max-md:min-w-11",
         "icon-xs":
-          "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
+          "size-6 max-md:min-w-11 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
         "icon-sm":
-          "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
-        "icon-lg": "size-9",
+          "size-7 max-md:min-w-11 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
+        "icon-lg": "size-9 max-md:min-w-11",
       },
     },
     defaultVariants: {
@@ -41,17 +43,45 @@ const buttonVariants = cva(
   }
 )
 
+/**
+ * `loading` (true/false) shows a centred spinner over the label without
+ * changing the width, and ignores clicks while keeping keyboard focus.
+ */
 function Button({
   className,
   variant = "default",
   size = "default",
+  loading,
+  disabled,
+  children,
   ...props
 }) {
+  if (loading !== undefined) {
+    return (
+      <ButtonPrimitive
+        data-slot="button"
+        disabled={disabled || loading}
+        focusableWhenDisabled={loading}
+        aria-busy={loading || undefined}
+        className={cn(buttonVariants({ variant, size }), "relative", loading && "cursor-default", className)}
+        {...props}>
+        <span className={cn("inline-flex min-w-0 items-center justify-center gap-[inherit]", loading && "opacity-0")}>{children}</span>
+        {loading ? (
+          <span className="absolute inset-0 flex items-center justify-center">
+            <Spinner />
+          </span>
+        ) : null}
+      </ButtonPrimitive>
+    );
+  }
   return (
     <ButtonPrimitive
       data-slot="button"
+      disabled={disabled}
       className={cn(buttonVariants({ variant, size, className }))}
-      {...props} />
+      {...props}>
+      {children}
+    </ButtonPrimitive>
   );
 }
 

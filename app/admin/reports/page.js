@@ -7,7 +7,7 @@ import { listStateFrom } from "@/lib/list-state";
 export default async function ReportsPage({ searchParams }) {
   const params = await searchParams;
   const initial = listStateFrom(params, ["reportType", "format"]);
-  const [list, doctorItems] = await Promise.all([reportRows({ q: initial.q, page: initial.page }), doctorPickerItems()]);
+  const [list, doctorItems] = await Promise.all([reportRows({ q: initial.q, page: initial.page, sort: initial.sort }), doctorPickerItems()]);
 
   return (
     <PageShell className="space-y-8">

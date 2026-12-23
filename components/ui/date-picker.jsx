@@ -44,7 +44,10 @@ function DatePicker({
   placeholder = "Select a date",
   className,
   "aria-describedby": describedBy,
+  "aria-label": ariaLabel,
 }) {
+  // A label replaces the button's own text for screen readers, so the date is added as its description.
+  const valueId = React.useId()
   const [inner, setInner] = React.useState(isDateKey(defaultValue) ? defaultValue : "")
   const value = controlled !== undefined ? controlled : inner
   const [open, setOpen] = React.useState(false)
@@ -74,11 +77,12 @@ function DatePicker({
             id={id}
             disabled={disabled}
             aria-invalid={field.error ? true : undefined}
-            aria-describedby={[describedBy, field.error && field.errorId].filter(Boolean).join(" ") || undefined}
+            aria-describedby={[value && valueId, describedBy, field.error && field.errorId].filter(Boolean).join(" ") || undefined}
+            aria-label={ariaLabel}
             aria-haspopup="dialog"
             className={cn(triggerClass, className)}>
             <CalendarDays className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary group-data-popup-open:text-primary" />
-            <span className={cn("flex-1 truncate", !value && "text-muted-foreground")}>
+            <span id={valueId} className={cn("flex-1 truncate", !value && "text-muted-foreground")}>
               {value ? formatDateKey(value) : placeholder}
             </span>
           </PopoverTrigger>
@@ -101,7 +105,7 @@ function DatePicker({
                   commit(clinicDateKey())
                   setOpen(false)
                 }}
-                className="rounded-full px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-30">
+                className="inline-flex items-center max-md:min-h-11 rounded-full px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-30">
                 Today
               </button>
               {!required && value && (
@@ -111,7 +115,7 @@ function DatePicker({
                     commit("")
                     setOpen(false)
                   }}
-                  className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                  className="inline-flex items-center max-md:min-h-11 gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
                   <X className="size-3" /> Clear
                 </button>
               )}
@@ -130,6 +134,7 @@ function DatePicker({
  * Past days and already-passed slots are disabled.
  */
 function DateTimePicker({ id, name, defaultValue = "", required, label, disabled, className, placeholder = "Choose date & time" }) {
+  const valueId = React.useId()
   const initial = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(defaultValue) ? defaultValue : ""
   const [value, setValue] = React.useState(initial)
   const [day, setDay] = React.useState(initial ? initial.slice(0, 10) : "")
@@ -184,12 +189,12 @@ function DateTimePicker({ id, name, defaultValue = "", required, label, disabled
             id={id}
             disabled={disabled}
             aria-invalid={field.error ? true : undefined}
-            aria-describedby={field.error ? field.errorId : undefined}
+            aria-describedby={[value && valueId, field.error && field.errorId].filter(Boolean).join(" ") || undefined}
             aria-haspopup="dialog"
             className={cn(triggerClass, className)}>
             <CalendarDays className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary group-data-popup-open:text-primary" />
             {value ? (
-              <span className="flex flex-1 items-center gap-2 truncate">
+              <span id={valueId} className="flex flex-1 items-center gap-2 truncate">
                 <span>{formatDateKey(value.slice(0, 10))}</span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
                   <Clock className="size-3" />
@@ -240,7 +245,7 @@ function DateTimePicker({ id, name, defaultValue = "", required, label, disabled
                           aria-pressed={selected}
                           onClick={() => pickSlot(s.value)}
                           className={cn(
-                            "h-9 shrink-0 rounded-lg border text-xs font-semibold tabular-nums transition-all focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                            "h-11 md:h-9 shrink-0 rounded-lg border text-xs font-semibold tabular-nums transition-[color,background-color,border-color,box-shadow,opacity,scale,translate] duration-(--motion-fast) focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                             selected
                               ? "border-primary bg-primary text-primary-foreground"
                               : "border-border/70 text-foreground hover:border-primary/50 hover:bg-primary/5 hover:text-primary",

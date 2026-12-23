@@ -3,8 +3,8 @@
 ## Login (`auth.js`)
 
 - **The login page has two tabs** (`app/(auth)/login/page.js`):
-  - **Staff:** an email field that only accepts email characters, is lowercased, and allows one `@`. Digits-only or malformed emails are refused before submitting.
-  - **Patient:** a mobile field that only accepts digits (formatted as `0300-1234567`).
+  - **Staff:** an email field that only accepts email characters, is lowercased, and allows one `@`. Typing stops at the first `.com`, `.pk`, `.org`, `.net` or `.edu` (`EMAIL_ENDINGS` in `lib/sanitize.js`), so `.com.pk` can't be used. Other endings, digits-only and malformed emails are refused before submitting.
+  - **Patient:** a mobile field that holds at most 11 digits starting `03` (formatted as `0300-1234567`). A typed or pasted `+92`, `92` or `0092` prefix becomes the leading 0.
   - The last-used tab is remembered per device.
 - **Both tabs submit the canonical identifier** (a lowercased email, or `+923…`). `auth.js` normalises again with `normalizeLoginId` (`lib/normalize.js`), and also tries the legacy `03…` form of a phone.
 - **`authorize()`** looks up the user, compares against a dummy hash when the user is missing (constant time), rejects inactive accounts, and is rate-limited: 5 failures per 15 min per identifier and per IP.
@@ -46,13 +46,15 @@ Role homes: admin → `/admin/dashboard`, doctor → `/doctor/dashboard`, recept
 | `generateReport` (`reports.js`) | `requireRole("admin")` | |
 | `createPatient`, `updatePatient` (`patients.js`) | `requireRole("doctor", "receptionist", "admin")` | phone and CNIC unique |
 | `createAppointment`, `updateAppointmentStatus`, `rescheduleAppointment` | `requireRole("receptionist", "admin")` | status must be a valid enum value |
-| `createPrescription`, `updatePrescription` | `requireRole("doctor")` + a Doctor row | update: must own the prescription, which must still be a draft |
+| `createPrescription`, `updatePrescription`, `discardDraft` | `requireRole("doctor")` + a Doctor row | update and discard: must own the prescription, which must still be a draft |
 | `changePassword` (`account.js`) | any signed-in role (allowed while a change is pending) | current password required, rate-limited |
 | `resetPatientPassword` (`account.js`) | `requireRole("receptionist", "doctor", "admin")` | patient must have a login; not your own account |
 | `resetDoctorPassword` (`account.js`) | `requireRole("admin")` | target must be a doctor |
 
 | Route | Access |
 |---|---|
+| `PUT /api/prescriptions/[id]/draft` (autosave) | the owning doctor, same-origin requests only (`isSameOrigin`); drafts only |
+| `POST /api/search` (quick search, read-only) | doctors (with a profile) and receptionists get patients, admins get doctors; same-origin only; not audited, like the patient lists. A CNIC can be searched but isn't returned |
 | `GET /api/prescriptions/[id]/pdf` and `/qr` | admin, the owning doctor, or the owning patient (`canAccessPrescription`) |
 | `GET /api/reports/[id]/download` | admin |
 | `/verify/[code]?t=<sig>` page | **anyone**. With a valid signature (from the QR code), it shows patient initials, doctor, date. Without one, it shows only that a finalized prescription exists, with doctor and date |

@@ -1,14 +1,19 @@
 "use client";
 
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createPatient, updatePatient } from "@/lib/actions/patients";
 import { checkPatientUnique } from "@/lib/actions/lookup";
 import { DuplicateNotice, UniqueStatus, useUniqueCheck } from "@/components/ui/unique-check";
+import { CopyValue } from "@/components/ui/copy-value";
 import { Button } from "@/components/ui/button";
+import { toastSuccess } from "@/components/ui/toast";
+import { LinkButton } from "@/components/ui/link-button";
 import { ChoiceGroup, CnicInput, EmailInput, MeasureInput, NameInput, PhoneInput, TextArea, TextInput } from "@/components/ui/form-inputs";
 import { Form, FormStatus, SubmitButton } from "@/components/ui/form";
+import { confirmLeave } from "@/components/ui/leave-guard";
 import { LIMITS } from "@/lib/rules";
 import { checkMeasure, MEASURES } from "@/lib/sanitize";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -17,7 +22,7 @@ import { ALLERGY_CHIPS, CONDITION_CHIPS } from "@/lib/clinical-vocab";
 import { Field, FormActions, FormSection } from "@/components/ui/form-layout";
 import { BLOOD_GROUPS, bmi, formatPhoneDisplay, normalizeCnic, normalizePhonePK } from "@/lib/sanitize";
 import { ageFromDob, calendarKeyOf, clinicDateKey, estimatedDobKey } from "@/lib/datetime";
-import { CalendarPlus, Check, Copy, FilePlus2 } from "lucide-react";
+import { CalendarPlus, FilePlus2 } from "lucide-react";
 
 const GENDERS = [
   { value: "male", label: "Male" },
@@ -39,6 +44,9 @@ function bmiWarning(heightCm, weightKg) {
 }
 
 
+// A stable ref: focuses once, when the element appears.
+const focusOnMount = (el) => el?.focus();
+
 function AgeBadge({ years, estimated }) {
   if (years === null || years === undefined) {
     return <span className="truncate text-xs text-muted-foreground">Age: auto</span>;
@@ -48,34 +56,6 @@ function AgeBadge({ years, estimated }) {
       {estimated ? "≈ " : ""}
       {years} {years === 1 ? "year" : "years"} old
     </span>
-  );
-}
-
-function CopyValue({ label, value, display, accent }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="flex items-center justify-between gap-3 px-5 py-4 sm:px-6">
-      <div className="min-w-0">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className={`mt-1 truncate font-mono tabular-nums text-foreground ${accent ? "text-2xl font-medium tracking-wide" : "text-base"}`}>{display ?? value}</p>
-      </div>
-      <Button
-        type="button"
-        variant="outline"
-        size="icon-lg"
-        aria-label={copied ? `${label} copied` : `Copy ${label.toLowerCase()}`}
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(value);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1800);
-          } catch {
-            /* clipboard blocked: the value is still visible */
-          }
-        }}>
-        {copied ? <Check className="text-success-strong" /> : <Copy />}
-      </Button>
-    </div>
   );
 }
 
@@ -89,6 +69,11 @@ export function PatientForm({ redirectBase = "/doctor/patients", mode = "create"
   const [approxAge, setApproxAge] = useState(
     initialValues.dobEstimated && initialValues.dateOfBirth ? String(ageFromDob(initialValues.dateOfBirth)) : ""
   );
+  /** The pressed button goes away, so the new field takes the focus. */
+  function switchDob(mode, fieldId) {
+    flushSync(() => setDobMode(mode));
+    document.getElementById(fieldId)?.focus();
+  }
   // Phone and CNIC are unique: check them as soon as they're complete, so
   // staff can jump to the existing patient instead of filling in the form.
   const portal = redirectBase.startsWith("/receptionist") ? "receptionist" : "doctor";
@@ -117,13 +102,13 @@ export function PatientForm({ redirectBase = "/doctor/patients", mode = "create"
     const profileHref = `${redirectBase}/${match.id}`;
     const primary =
       mode === "edit" ? null : portal === "receptionist" ? (
-        <Button nativeButton={false} render={<Link href={`/receptionist/appointments/new?patientId=${match.id}`} />} size="touch">
+        <LinkButton href={`/receptionist/appointments/new?patientId=${match.id}`} size="touch">
           <CalendarPlus className="size-4" /> Book appointment
-        </Button>
+        </LinkButton>
       ) : (
-        <Button nativeButton={false} render={<Link href={`/doctor/prescriptions/new?patientId=${match.id}`} />} size="touch">
+        <LinkButton href={`/doctor/prescriptions/new?patientId=${match.id}`} size="touch">
           <FilePlus2 className="size-4" /> Start prescription
-        </Button>
+        </LinkButton>
       );
     return (
       <DuplicateNotice
@@ -134,9 +119,9 @@ export function PatientForm({ redirectBase = "/doctor/patients", mode = "create"
         actions={
           <>
             {primary}
-            <Button variant="outline" nativeButton={false} render={<Link href={profileHref} />} size="touch">
+            <LinkButton href={profileHref} variant="outline" size="touch">
               Open profile
-            </Button>
+            </LinkButton>
           </>
         }
       />
@@ -155,7 +140,10 @@ export function PatientForm({ redirectBase = "/doctor/patients", mode = "create"
     if (mode === "edit") {
       const res = await updatePatient(patientId, formData);
       // Stays pending while navigating, so the form can't be submitted twice.
-      if (!res?.error) router.push(`${redirectBase}/${patientId}`);
+      if (!res?.error) {
+        toastSuccess("Changes saved");
+        router.push(`${redirectBase}/${patientId}`);
+      }
       return res;
     }
     const res = await createPatient(formData);
@@ -168,7 +156,7 @@ export function PatientForm({ redirectBase = "/doctor/patients", mode = "create"
       <div className="space-y-5">
         <section className="max-w-2xl rounded-lg border border-l-4 border-l-success bg-card">
           <div className="px-5 pt-5 pb-4 sm:px-6">
-            <h2 className="text-base font-semibold text-foreground">Patient registered</h2>
+            <h2 ref={focusOnMount} tabIndex={-1} className="text-base font-semibold text-foreground outline-none">Patient registered</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Give the patient these portal sign-in details now. The password is shown only once.
             </p>
@@ -188,7 +176,7 @@ export function PatientForm({ redirectBase = "/doctor/patients", mode = "create"
   }
 
   return (
-    <Form onSubmit={handleSubmit}>
+    <Form onSubmit={handleSubmit} guard>
       <FormSection
         title="Contact & identification"
         description="We check the phone and CNIC as you type to catch patients who are already registered.">
@@ -245,8 +233,8 @@ export function PatientForm({ redirectBase = "/doctor/patients", mode = "create"
               hint={
                 <button
                   type="button"
-                  onClick={() => setDobMode("approx")}
-                  className="font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 rounded">
+                  onClick={() => switchDob("approx", "approxAge")}
+                  className="max-md:-my-3 max-md:py-3 font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 rounded">
                   Don&apos;t know it? Enter approximate age
                 </button>
               }>
@@ -272,8 +260,8 @@ export function PatientForm({ redirectBase = "/doctor/patients", mode = "create"
                   Saved as an estimated birth date ({approxValid ? estimatedDobKey(+approxAge).slice(0, 4) : "year"}), so the age stays correct over time.{" "}
                   <button
                     type="button"
-                    onClick={() => setDobMode("exact")}
-                    className="font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 rounded">
+                    onClick={() => switchDob("exact", "dateOfBirth")}
+                    className="max-md:-my-3 max-md:py-3 font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 rounded">
                     Enter the exact date instead
                   </button>
                 </span>
@@ -333,7 +321,7 @@ export function PatientForm({ redirectBase = "/doctor/patients", mode = "create"
       />
 
       <FormActions>
-        <Button type="button" variant="outline" className="h-11 px-5" onClick={() => router.back()}>
+        <Button type="button" variant="outline" className="h-11 px-5" onClick={() => confirmLeave(() => router.back())}>
           Cancel
         </Button>
         <SubmitButton disabled={duplicateFound} pendingText={mode === "edit" ? "Saving…" : "Registering…"} className="h-11 px-6">

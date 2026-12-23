@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { toastSuccess } from "@/components/ui/toast";
 import { generateReport } from "@/lib/actions/reports";
 import { Form, FormStatus, SubmitButton } from "@/components/ui/form";
 import { Field } from "@/components/ui/form-layout";
@@ -20,7 +20,6 @@ const reportTypes = [
 ];
 
 export function ReportGeneratorForm({ doctorItems }) {
-  const router = useRouter();
   const [reportType, setReportType] = useState("patients");
   const [readyUrl, setReadyUrl] = useState("");
   const [from, setFrom] = useState("");
@@ -35,7 +34,7 @@ export function ReportGeneratorForm({ doctorItems }) {
     if (!res?.error) {
       // A link instead of window.open: browsers block pop-ups opened after an await.
       setReadyUrl(res.fileUrl);
-      router.refresh();
+      toastSuccess("Report ready");
     }
     return res;
   }

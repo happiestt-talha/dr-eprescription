@@ -128,12 +128,12 @@ function Calendar({ value, onSelect, min, max, autoFocus = false, className }) {
   const stepLabel = view === "days" ? "month" : view === "months" ? "year" : `${YEARS_PER_PAGE} years`
 
   const navBtn =
-    "inline-flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-30"
+    "inline-flex size-11 md:size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-30"
   const tileBtn =
     "flex h-11 items-center justify-center rounded-xl text-sm font-medium transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-30"
 
   return (
-    <div className={cn("w-[19.5rem] max-w-full select-none p-3", className)}>
+    <div className={cn("w-[21rem] md:w-[19.5rem] max-w-full select-none p-3", className)}>
       {/* Header */}
       <div className="mb-2 flex items-center justify-between gap-1">
         <button type="button" className={navBtn} onClick={() => step(-1)} disabled={prevDisabled} aria-label={`Previous ${stepLabel}`}>
@@ -150,7 +150,7 @@ function Calendar({ value, onSelect, min, max, autoFocus = false, className }) {
           }}
           aria-live="polite"
           aria-label={view === "years" ? `${caption}, back to days` : `${caption}, choose ${view === "days" ? "month" : "year"}`}
-          className="inline-flex h-9 items-center gap-1 rounded-full px-3 text-sm font-semibold text-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          className="inline-flex h-11 md:h-9 items-center gap-1 rounded-full px-3 text-sm font-semibold text-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           {caption}
           <ChevronDown className={cn("size-3.5 text-muted-foreground transition-transform", view !== "days" && "rotate-180")} />
         </button>
@@ -192,8 +192,8 @@ function Calendar({ value, onSelect, min, max, autoFocus = false, className }) {
                       }}
                       onFocus={() => key !== focusKey && setFocusKey(key)}
                       className={cn(
-                        "relative flex size-10 items-center justify-center rounded-full text-sm tabular-nums transition-all duration-150 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/60",
-                        outside ? "text-muted-foreground/45" : "text-foreground",
+                        "relative flex h-11 w-full max-w-11 md:size-10 items-center justify-center rounded-full text-sm tabular-nums transition-[color,background-color,border-color,box-shadow,opacity,scale,translate] duration-(--motion-fast) focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/60",
+                        outside ? "text-muted-foreground" : "text-foreground",
                         !selected && !disabled && "hover:bg-primary/10 hover:text-primary",
                         isToday && !selected && "font-semibold text-primary ring-1 ring-primary/40 ring-inset",
                         selected && "bg-primary font-semibold text-primary-foreground hover:bg-primary",

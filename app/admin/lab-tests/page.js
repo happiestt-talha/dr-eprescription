@@ -5,7 +5,7 @@ import { listStateFrom } from "@/lib/list-state";
 
 export default async function LabTestsPage({ searchParams }) {
   const initial = listStateFrom(await searchParams, ["category"]);
-  const { rows, server } = await labTestRows({ q: initial.q, page: initial.page });
+  const { rows, server } = await labTestRows({ q: initial.q, page: initial.page, sort: initial.sort });
 
   return (
     <PageShell>

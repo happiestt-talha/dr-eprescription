@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, KeyRound, Loader2 } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -12,36 +12,13 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { CopyValue } from "@/components/ui/copy-value";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { resetDoctorPassword, resetPatientPassword } from "@/lib/actions/account";
 import { formatPhoneDisplay } from "@/lib/sanitize";
 import { cn } from "@/lib/utils";
 
 const ACTIONS = { patient: resetPatientPassword, doctor: resetDoctorPassword };
-
-function CopyValue({ label, value }) {
-  const [copied, setCopied] = useState(false);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard blocked: the value is still on screen to read out.
-    }
-  }
-  return (
-    <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/40 px-4 py-3">
-      <div className="min-w-0 flex-1">
-        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
-        <p className="mt-0.5 truncate font-mono text-base font-semibold">{value}</p>
-      </div>
-      <Button type="button" variant="outline" size="sm" onClick={copy} className="h-8 rounded-lg px-2.5" aria-label={`Copy ${label.toLowerCase()}`}>
-        {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
-      </Button>
-    </div>
-  );
-}
 
 /**
  * "Reset password" for a patient (reception, doctors, admins) or a doctor
@@ -55,6 +32,7 @@ export function ResetPasswordButton({ kind, targetId, name, className }) {
   const [result, setResult] = useState(null);
 
   function handleOpenChange(next) {
+    if (loading) return; // the new password would be lost
     setOpen(next);
     if (!next) {
       // Forget the temporary password as soon as the dialog closes.
@@ -85,7 +63,7 @@ export function ResetPasswordButton({ kind, targetId, name, className }) {
         <KeyRound className="mr-2 h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
         Reset password
       </AlertDialogTrigger>
-      <AlertDialogContent className="rounded-xl">
+      <AlertDialogContent>
         {result ? (
           <>
             <AlertDialogHeader>
@@ -96,8 +74,8 @@ export function ResetPasswordButton({ kind, targetId, name, className }) {
               </AlertDialogDescription>
             </AlertDialogHeader>
             <div className="space-y-2">
-              <CopyValue label={kind === "patient" ? "Username (phone)" : "Username (email)"} value={username} />
-              <CopyValue label="Temporary password" value={result.tempPassword} />
+              <CopyValue boxed label={kind === "patient" ? "Username (phone)" : "Username (email)"} value={username} />
+              <CopyValue boxed label="Temporary password" value={result.tempPassword} />
             </div>
             <AlertDialogFooter>
               <AlertDialogCancel>Done</AlertDialogCancel>
@@ -119,9 +97,8 @@ export function ResetPasswordButton({ kind, targetId, name, className }) {
             )}
             <AlertDialogFooter>
               <AlertDialogCancel disabled={loading}>Cancel</AlertDialogCancel>
-              <Button onClick={reset} disabled={loading}>
-                {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-                {loading ? "Resetting…" : "Reset password"}
+              <Button onClick={reset} loading={loading}>
+                Reset password
               </Button>
             </AlertDialogFooter>
           </>

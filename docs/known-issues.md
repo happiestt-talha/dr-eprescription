@@ -68,7 +68,7 @@ A second, independent audit (security, correctness/reliability, frontend/UX, plu
 | | • icon buttons with no name | labelled |
 | | • prescription-form labels not linked | linked |
 | | • errors not announced | `role="alert"` |
-| | • mobile sidebars not accessible | now an accessible Sheet (`components/portal/portal-sidebar.js`) |
+| | • mobile sidebars not accessible | replaced by a bottom bar in UX stage 10 (`components/portal/bottom-nav.js`) |
 | | • account menu not keyboard-operable | now a base-ui `Menu` |
 
 **Still open from this audit (each needs a schema change or new feature):**
@@ -152,3 +152,75 @@ A second, independent audit (security, correctness/reliability, frontend/UX, plu
 - `Prescription` has no follow-up date or `updatedAt`; the view's `followUp` prop is unused and the dashboard shows when a draft was started.
 - The receptionist patient profile still omits clinical fields (allergies, conditions, blood group).
 
+## UX stage 3 (2026-12-22)
+
+- ✅ Errors when deleting a medicine or lab test appeared on the page behind the open dialog. They now show inside it.
+- ✅ Add, edit and reschedule dialogs, and the password reset dialog, could be closed while saving, which hid a failure (or the new password). They now stay open until the server answers.
+- ✅ The Delete confirmation button had dark text on red in light mode, because `text-destructive-foreground` isn't a defined colour.
+
+## UX stage 5 (2026-12-22)
+
+- ✅ Save draft silently dropped a medicine or test row with nothing chosen. It now asks for it.
+- ✅ A draft open in two tabs was overwritten without warning. Autosave stops and says so; since stage 11, Finalise is refused and Save draft asks for a second press.
+- ✅ Drafts couldn't be deleted. Doctors can discard their own.
+- ✅ `apiRoute` answered 403 "Not authorized" when the database was unreachable. It now answers 500.
+- ⚠️ Browser Back leaves patient, doctor and appointment forms without asking (a Next.js limit).
+
+## UX stage 6 (2026-12-22)
+
+- ✅ The prescription form didn't show the patient's allergies (F13).
+- ✅ "None known" was highlighted as if it were an allergy.
+- ✅ Autosave took 6 to 7.5 s from the local machine; it now makes half the database trips.
+- ⚠️ Medicines aren't checked against allergies or each other. The allergy notice only shows what was recorded.
+- ⚠️ Allergies "None known" are still printed under "Allergies" in the PDF, without highlighting.
+
+## UX stage 7 (2026-12-23)
+
+- ✅ Lists couldn't be sorted, and only small links and buttons opened a row.
+- ⚠️ Filters are hidden on lists over 500 rows (search and sorting still work).
+- ⚠️ On lists over 500 rows, patients with only a legacy age and no date of birth sort last by age.
+
+## UX stage 8 (2026-12-23)
+
+- ✅ On lists over 500 rows, "khan ali" didn't find "Ali Khan". Every word is now matched in any order.
+- ✅ On lists over 500 rows, searching a patient code also matched phone numbers containing its digits.
+- ⚠️ Database searches (quick search, lists over 500 rows) don't ignore accents: "Jose" won't find "José".
+- ⚠️ List searches still put the text in the page address (`?q=`), so hosting logs can record it.
+
+## UX stage 9 (2026-12-23)
+
+- ✅ The admin figure "Prescriptions today" included drafts, "Appointments today" included cancelled ones, and "Pending appointments" included old ones nobody had updated.
+- ✅ One slow or failed query held up or broke the whole dashboard.
+- ⚠️ Appointments aren't linked to prescriptions, so "seen" is worked out from the patient and the day: two appointments for one patient on the same day are both marked by one prescription.
+- ⚠️ `prescriptions.visitDate` and `patients.createdAt` have no index of their own; the admin trends may need one if the tables grow large.
+
+## UX stage 10 (2026-12-23)
+
+- ✅ Dropdowns ignored the height given to them (`h-11` lost to a built-in `data-[size=default]:h-8`), so list filters were 32 px on phones and some form dropdowns were shorter than the inputs beside them.
+- ✅ Search-and-pick fields had 14 px text, which makes iPhones zoom in.
+- ⚠️ The offline message relies on the browser, which only knows whether there is a network. Wi-Fi without internet still counts as online.
+
+## UX stage 11: final review (2026-12-23)
+
+Fixed:
+- ✅ Finalising from an out-of-date tab replaced newer content for good, without a warning.
+- ✅ If another doctor signed in on the same computer, an open form was saved under that doctor.
+- ✅ Changes typed while Save draft or Finalise was running were lost. The fields are now locked meanwhile.
+- ✅ Leaving during the first autosave could put the draft's address on the next page.
+- ✅ After several lost replies, autosave wrongly reported a change in another tab and stopped.
+- ✅ Reception's page stopped refreshing once any dropdown had been used, and a refresh without internet replaced the page with the browser's error page.
+- ✅ Back didn't restore a list's search, filters or sorting.
+- ✅ "Clear all" in the audit log could bring the other filters back.
+- ✅ Over 500 rows: clearing a search without results showed "No patients yet", and the search box promised dates and statuses it doesn't search.
+- ✅ Phones: "Sign out" could be out of reach sideways, messages could cover the bottom bar, and "Add medicine" gave no sign when the new row was off screen.
+- ✅ Keyboard and screen readers: "Leave without saving" was the default button, chosen dates and "no matches" weren't read out, and focus was lost when a pressed button disappeared.
+- ✅ Emails like `ali@gmail.commmm` and `ali@clinic.pkxyz` counted as valid. Typing now stops at the ending, and the server applies the same rule.
+- ✅ Phone numbers typed as `923…` or `0092…` were cut to 11 digits and could never be valid, `+92…` had no limit, and a 12th digit showed the wrong message.
+
+Still open:
+- ⚠️ **Not built and not tested on screen since stage 6.** See `docs/ux-test-checklist.md`.
+- ⚠️ **`docs/dr-clinic-account-passwords.md` is in git and lists sign-in names with what look like passwords.** Talha chose to leave it. Anyone with access to the repository can read it, and older commits keep it even if it's removed, so change any of these passwords that are in use.
+- ⚠️ Two receptionists acting at the same moment can overwrite each other's change to one appointment (`lib/actions/appointments.js` checks the status before writing, not while writing).
+- ⚠️ If the database fails during an automatic refresh, the page shows the error screen until someone presses "Try again".
+- ⚠️ The "off" state of switches is pale in light mode (about 1.3:1 against the card).
+- ⚠️ The made-up patient PT-0020 is still in the live database.

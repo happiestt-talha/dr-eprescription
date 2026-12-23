@@ -8,7 +8,7 @@
 |:---|:---|:---|
 | `admin@drclinic.pk` | Admin | `#water@714` |
 | `dr.ahmed.raza@drclinic.pk` | Doctor | `#water@714` |
-| `dr.ayesha.siddiqui@drclinic.pk` | Doctor | `HzMInugpJzeh` |
+| `dr.ayesha.siddiqui@drclinic.pk` | Doctor | `#water@714` |
 | `dr.bilal.khan@drclinic.pk` | Doctor | `j9D2IzGCqV4g` |
 | `dr.farhan.tariq@drclinic.pk` | Doctor | `d8siuUDsBQn-` |
 | `dr.sana.malik@drclinic.pk` | Doctor | `xP--px-D2Gk3` |
